@@ -1,0 +1,23 @@
+# Godot
+.godot/
+.import/
+/build/
+/export/
+*.tmp
+
+# Exports et secrets : ne JAMAIS publier dans ce dépôt public
+export_presets.cfg
+*.keystore
+*.jks
+*.aab
+*.apk
+*.p12
+.env
+secrets/
+
+# Assets sous licence restrictive (packs payants) : à garder hors du dépôt
+assets_prives/
+
+# OS
+.DS_Store
+Thumbs.db
