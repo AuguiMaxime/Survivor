@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/zombie.gd" id="1_zombie"]
+
+[node name="Zombie" type="CharacterBody2D" groups=["zombies"]]
+collision_layer = 2
+collision_mask = 11
+motion_mode = 1
+script = ExtResource("1_zombie")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
