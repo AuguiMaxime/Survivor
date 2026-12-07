@@ -1,5 +1,6 @@
 extends Weapon
-## Pistolet : tire vers le zombie le plus proche.
+## Pistolet : une balle vers le zombie le plus proche.
+## Ultime « Double Aigle » : balles doublées, qui traversent 3 zombies.
 
 const BULLET_SCENE := preload("res://scenes/bullet.tscn")
 const RANGE := 650.0
@@ -17,6 +18,10 @@ func _stats() -> Dictionary:
 	if level >= 8:
 		s.count += 1
 		s.cooldown *= 0.8
+	if is_ultimate():
+		s.count *= 2
+		s.pierce = 3
+		s.damage += 5.0
 	return s
 
 
@@ -37,5 +42,8 @@ func fire() -> bool:
 		bullet.direction = base_dir.rotated(offset)
 		bullet.damage = scaled_damage(s.damage)
 		bullet.pierce = s.pierce
+		bullet.source = id
+		if is_ultimate():
+			bullet.color = Color("ffb347")
 		projectiles_root.add_child(bullet)
 	return true

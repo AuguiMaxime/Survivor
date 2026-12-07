@@ -9,6 +9,11 @@ var _xp_bar: ProgressBar
 var _level_label: Label
 var _time_label: Label
 var _kills_label: Label
+var _boss_box: VBoxContainer
+var _boss_name: Label
+var _boss_bar: ProgressBar
+var _banner: Label
+var _banner_t := 0.0
 
 
 func _ready() -> void:
@@ -72,6 +77,40 @@ func _ready() -> void:
 	pause.pressed.connect(func() -> void: pause_pressed.emit())
 	right.add_child(pause)
 
+	# Barre de vie du boss
+	_boss_box = VBoxContainer.new()
+	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_box.visible = false
+	v.add_child(_boss_box)
+	_boss_name = _make_label("")
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_name.add_theme_color_override("font_color", Color("ff8a7a"))
+	_boss_box.add_child(_boss_name)
+	_boss_bar = ProgressBar.new()
+	_boss_bar.show_percentage = false
+	_boss_bar.custom_minimum_size = Vector2(0, 18)
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bbg := StyleBoxFlat.new()
+	bbg.bg_color = Color(0, 0, 0, 0.55)
+	bbg.set_corner_radius_all(6)
+	var bfill := StyleBoxFlat.new()
+	bfill.bg_color = Color("d94a3d")
+	bfill.set_corner_radius_all(6)
+	_boss_bar.add_theme_stylebox_override("background", bbg)
+	_boss_bar.add_theme_stylebox_override("fill", bfill)
+	_boss_box.add_child(_boss_bar)
+
+	# Annonce au centre de l'écran (arrivée d'un boss...)
+	_banner = _make_label("")
+	_banner.add_theme_font_size_override("font_size", 44)
+	_banner.add_theme_color_override("font_color", Color("ff8a7a"))
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.visible = false
+	add_child(_banner)
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_banner.offset_top = 300
+	_banner.offset_bottom = 360
+
 
 func _make_label(text: String) -> Label:
 	var l := Label.new()
@@ -95,3 +134,26 @@ func set_time(seconds: float) -> void:
 
 func set_kills(kills: int) -> void:
 	_kills_label.text = "Tués : %d" % kills
+
+
+func set_boss(boss: Boss) -> void:
+	if boss == null or not is_instance_valid(boss):
+		_boss_box.visible = false
+		return
+	_boss_box.visible = true
+	_boss_name.text = boss.boss_name
+	_boss_bar.max_value = boss.max_hp
+	_boss_bar.value = maxf(boss.hp, 0.0)
+
+
+func show_banner(text: String, duration := 2.5) -> void:
+	_banner.text = text
+	_banner.visible = true
+	_banner_t = duration
+
+
+func _process(delta: float) -> void:
+	if _banner_t > 0.0:
+		_banner_t -= delta
+		if _banner_t <= 0.0:
+			_banner.visible = false

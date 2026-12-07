@@ -1,25 +1,41 @@
 extends Node2D
-## Chef d'orchestre d'une partie : vagues de zombies, éclats d'XP, montées de niveau,
-## pause et fin de partie.
+## Chef d'orchestre d'une partie : vagues de zombies, mini-boss toutes les 2 minutes,
+## boss de zone à 14 minutes, éclats d'XP, montées de niveau, coffres, pause et fin de partie.
 
 const ZOMBIE_SCENE := preload("res://scenes/zombie.tscn")
+const BOSS_SCENE := preload("res://scenes/boss.tscn")
 const GEM_SCENE := preload("res://scenes/xp_gem.tscn")
+const CAMP_SCENE := "res://scenes/camp.tscn"
 
-const RUN_DURATION := 15.0 * 60.0
 const MAX_ZOMBIES := 400
 const HP_GROWTH_PER_MIN := 0.08
 const SPAWN_MARGIN := 80.0
+const MINI_BOSS_EVERY := 120.0
+const BOSS_TIME := 14.0 * 60.0
 
 ## Test automatique : le joueur se déplace seul et prend toujours la première carte.
 @export var autoplay := false
+## Remplace le héros et la zone de la sauvegarde (tests).
+@export var hero_override := ""
+@export var zone_override := -1
 
 var elapsed := 0.0
 var kills := 0
 var game_over := false
+var zone_index := 0
+var zone: Dictionary
+var run_account_xp := 0
+var run_scrap := 0
+var run_bosses := 0
 
 var _spawn_budget := 0.0
 var _next_event_minute := 1
+var _next_mini_boss := MINI_BOSS_EVERY
+var _mini_boss_count := 0
+var _boss_spawned := false
 var _pending_levels := 0
+var _pending_chests := 0
+var _boss: Boss
 
 @onready var player: Player = $World/Player
 @onready var zombies_root: Node2D = $World/Zombies
@@ -35,26 +51,21 @@ func _ready() -> void:
 	randomize()
 	get_tree().root.size_changed.connect(_adapt_to_orientation)
 	_adapt_to_orientation()
+	zone_index = clampi(zone_override if zone_override >= 0 else int(Save.data.zone), 0, ZombieTypes.ZONES.size() - 1)
+	zone = ZombieTypes.ZONES[zone_index]
+	var hero := hero_override if hero_override != "" else str(Save.data.hero)
+	if not Heroes.HEROES.has(hero):
+		hero = "leo"
 	player.joystick = joystick
 	player.autopilot = autoplay
 	player.xp_changed.connect(hud.set_xp)
 	player.leveled_up.connect(_on_player_leveled_up)
 	player.died.connect(_on_player_died)
-	player.start(projectiles_root)
-	level_up_menu.player = player
+	player.start(projectiles_root, hero)
+	level_up_menu.rerolls_left = Save.rerolls()
 	level_up_menu.chosen.connect(_on_upgrade_chosen)
 	hud.pause_pressed.connect(open_pause)
-
-
-func _physics_process(delta: float) -> void:
-	if game_over:
-		return
-	elapsed += delta
-	hud.set_time(elapsed)
-	if elapsed >= RUN_DURATION:
-		_end_run(true)
-		return
-	_update_spawning(delta)
+	hud.show_banner("Zone %d : %s" % [zone_index + 1, zone.name])
 
 
 ## Même échelle en portrait et en paysage : on garde 720 px sur le petit côté de l'écran.
@@ -65,16 +76,29 @@ func _adapt_to_orientation() -> void:
 	win.content_scale_size = Vector2i(1280, 720) if s.x > s.y else Vector2i(720, 1280)
 
 
+func _physics_process(delta: float) -> void:
+	if game_over:
+		return
+	elapsed += delta
+	hud.set_time(elapsed)
+	hud.set_boss(_boss if is_instance_valid(_boss) else null)
+	_update_spawning(delta)
+	_update_bosses()
+
+
 # --- Vagues --------------------------------------------------------------
 
 func _spawn_rate() -> float:
 	# Zombies par seconde : monte doucement, puis plus vite après 5 minutes.
 	var minutes := elapsed / 60.0
-	return 1.2 + minutes * 1.6 + maxf(minutes - 5.0, 0.0) * 2.0
+	var rate := 1.2 + minutes * 1.6 + maxf(minutes - 5.0, 0.0) * 2.0
+	if is_instance_valid(_boss) and not _boss.is_mini:
+		rate *= 0.4 # on laisse de la place au combat de boss
+	return rate
 
 
 func _hp_mult() -> float:
-	return 1.0 + HP_GROWTH_PER_MIN * (elapsed / 60.0)
+	return float(zone.hp_mult) * (1.0 + HP_GROWTH_PER_MIN * (elapsed / 60.0))
 
 
 func _update_spawning(delta: float) -> void:
@@ -84,7 +108,11 @@ func _update_spawning(delta: float) -> void:
 		if zombies_root.get_child_count() >= MAX_ZOMBIES:
 			_spawn_budget = 0.0
 			break
-		_spawn_zombie(_pick_type(), _random_offscreen_position())
+		var type_id := _pick_type()
+		var pos := _random_offscreen_position()
+		var pack: int = ZombieTypes.TYPES[type_id].get("pack", 1)
+		for i in pack:
+			_spawn_zombie(type_id, pos + Vector2(randf_range(-40, 40), randf_range(-40, 40)))
 	# Événement toutes les minutes : un cercle de zombies qui se referme.
 	if elapsed >= _next_event_minute * 60.0:
 		_spawn_ring(16 + _next_event_minute * 6)
@@ -93,10 +121,11 @@ func _update_spawning(delta: float) -> void:
 
 func _pick_type() -> String:
 	var available: Array[String] = []
-	for id in ZombieTypes.TYPES:
-		if elapsed >= ZombieTypes.TYPES[id].from_time:
+	for id in zone.types:
+		if elapsed >= float(zone.types[id]):
 			available.append(id)
-	if available.size() > 1 and randf() < 0.3:
+	# Les types les plus récents sont plus rares que la masse de rôdeurs.
+	if available.size() > 1 and randf() < 0.35:
 		return available[randi_range(1, available.size() - 1)]
 	return available[0]
 
@@ -122,21 +151,77 @@ func _spawn_ring(count: int) -> void:
 
 
 func _spawn_zombie(type_id: String, pos: Vector2) -> void:
+	if zombies_root.get_child_count() >= MAX_ZOMBIES:
+		return
 	var z: Zombie = ZOMBIE_SCENE.instantiate()
-	z.setup(type_id, _hp_mult())
+	z.setup(type_id, _hp_mult(), randf() < float(zone.elite_chance))
 	z.player = player
+	z.projectiles_root = projectiles_root
 	z.global_position = pos
 	z.died.connect(_on_zombie_died)
 	zombies_root.add_child(z)
 
 
+# --- Boss ------------------------------------------------------------------
+
+func _update_bosses() -> void:
+	if not _boss_spawned and elapsed >= BOSS_TIME:
+		_boss_spawned = true
+		spawn_boss(zone.boss)
+	elif elapsed >= _next_mini_boss and elapsed < BOSS_TIME:
+		_next_mini_boss += MINI_BOSS_EVERY
+		var list: Array = zone.mini_bosses
+		spawn_boss(list[_mini_boss_count % list.size()])
+		_mini_boss_count += 1
+
+
+func spawn_boss(id: String) -> void:
+	var b: Boss = BOSS_SCENE.instantiate()
+	b.setup_boss(id, float(zone.hp_mult))
+	b.player = player
+	b.projectiles_root = projectiles_root
+	b.world_fx = gems_root
+	b.global_position = _random_offscreen_position()
+	b.died.connect(_on_zombie_died)
+	zombies_root.add_child(b)
+	if not is_instance_valid(_boss) or _boss.is_mini or not b.is_mini:
+		_boss = b
+	hud.show_banner(("Mini-boss : " if b.is_mini else "BOSS : ") + b.boss_name)
+
+
 func _on_zombie_died(z: Zombie) -> void:
 	kills += 1
 	hud.set_kills(kills)
+	run_account_xp += z.account_xp
+	run_scrap += z.scrap
+	# Inès : les zombies tués par le feu laissent une flaque de feu.
+	if player.hero_id == "ines" and z.last_hit_by in ["flamethrower", "molotov"] and randf() < 0.35:
+		call_deferred("_spawn_fire", z.global_position)
+	if z.is_boss:
+		run_bosses += 1
+		var b := z as Boss
+		if b.is_mini:
+			_pending_chests += 1
+			call_deferred("_open_next_menu")
+		else:
+			call_deferred("_end_run", true)
+		return
 	var value := z.xp_value
-	if randf() < 0.04:
+	if not z.is_elite and randf() < 0.04:
 		value = 5
 	call_deferred("_drop_gem", z.global_position, value)
+
+
+func _spawn_fire(pos: Vector2) -> void:
+	var f := FirePuddle.new()
+	f.global_position = pos
+	f.target = pos
+	f.skip_flight = true
+	f.radius = 40.0
+	f.tick_damage = 4.0 * player.damage_mult
+	f.duration = 2.0
+	f.source = "ines"
+	projectiles_root.add_child(f)
 
 
 func _drop_gem(pos: Vector2, value: int) -> void:
@@ -146,26 +231,38 @@ func _drop_gem(pos: Vector2, value: int) -> void:
 	gems_root.add_child(gem)
 
 
-# --- Montée de niveau ----------------------------------------------------
+# --- Montée de niveau et coffres ----------------------------------------
 
 func _on_player_leveled_up() -> void:
 	_pending_levels += 1
-	if not level_up_menu.visible:
-		_open_level_up()
+	_open_next_menu()
 
 
-func _open_level_up() -> void:
-	get_tree().paused = true
-	level_up_menu.open(player.level - _pending_levels + 1)
+func _open_next_menu() -> void:
+	if level_up_menu.visible or game_over:
+		return
+	if _pending_chests > 0:
+		get_tree().paused = true
+		level_up_menu.open("Coffre !", "Choisis une nouvelle attaque",
+			func() -> Array[Dictionary]: return Upgrades.roll_chest_choices(player, Save.card_count()))
+	elif _pending_levels > 0:
+		get_tree().paused = true
+		level_up_menu.open("Niveau %d !" % (player.level - _pending_levels + 1), "Améliore une attaque ou un objet",
+			func() -> Array[Dictionary]: return Upgrades.roll_level_choices(player, Save.card_count()))
+	else:
+		return
 	if autoplay:
 		level_up_menu.call_deferred("pick_first")
 
 
 func _on_upgrade_chosen(choice: Dictionary) -> void:
 	player.apply_upgrade(choice)
-	_pending_levels -= 1
-	if _pending_levels > 0:
-		_open_level_up()
+	if _pending_chests > 0:
+		_pending_chests -= 1
+	else:
+		_pending_levels -= 1
+	if _pending_chests > 0 or _pending_levels > 0:
+		_open_next_menu()
 	else:
 		get_tree().paused = false
 
@@ -176,7 +273,7 @@ func open_pause() -> void:
 	if game_over or level_up_menu.visible or overlay.visible:
 		return
 	get_tree().paused = true
-	overlay.show_menu("Pause", "", [["Reprendre", _resume], ["Recommencer", restart]])
+	overlay.show_menu("Pause", "", [["Reprendre", _resume], ["Recommencer", restart], ["Abandonner", _abandon]])
 
 
 func _resume() -> void:
@@ -189,6 +286,16 @@ func restart() -> void:
 	get_tree().reload_current_scene()
 
 
+func go_to_camp() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(CAMP_SCENE)
+
+
+func _abandon() -> void:
+	overlay.close()
+	_end_run(false)
+
+
 func _on_player_died() -> void:
 	_end_run(false)
 
@@ -199,10 +306,14 @@ func _end_run(victory: bool) -> void:
 	game_over = true
 	level_up_menu.hide()
 	get_tree().paused = true
-	var title := "Tu as survécu !" if victory else "Tu es tombé"
+	var unlocked := Save.add_run_rewards(run_account_xp, run_scrap, kills, run_bosses, int(elapsed))
+	var title := "Zone terminée !" if victory else "Tu es tombé"
 	var t := int(elapsed)
-	var body := "Temps : %02d:%02d\nZombies tués : %d\nNiveau : %d" % [t / 60, t % 60, kills, player.level]
-	overlay.show_menu(title, body, [["Rejouer", restart]])
+	var body := "Temps : %02d:%02d\nZombies tués : %d\nNiveau : %d\n\n+%d XP de compte\n+%d ferraille" % [
+		t / 60, t % 60, kills, player.level, run_account_xp, run_scrap]
+	if not unlocked.is_empty():
+		body += "\n\n" + "\n".join(unlocked)
+	overlay.show_menu(title, body, [["Rejouer", restart], ["Camp", go_to_camp]])
 
 
 func _notification(what: int) -> void:
@@ -215,3 +326,15 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		open_pause()
+		return
+	# Raccourcis de développement (uniquement dans l'éditeur / les versions de debug).
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_F1:
+				player.add_xp(player.xp_needed)
+			KEY_F2:
+				spawn_boss(zone.mini_bosses[randi() % zone.mini_bosses.size()])
+			KEY_F3:
+				spawn_boss(zone.boss)
+			KEY_F4:
+				elapsed += 60.0

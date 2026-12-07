@@ -1,11 +1,10 @@
 class_name LevelUpMenu
 extends CanvasLayer
-## Écran de montée de niveau : 3 cartes au hasard, plus 1 relance par partie.
+## Écran de choix (montée de niveau ou coffre de boss) : des cartes au hasard, plus des relances.
 ## Les cartes s'empilent en portrait et s'alignent en paysage.
 
 signal chosen(choice: Dictionary)
 
-var player: Player
 var rerolls_left := 1
 
 var _dim: ColorRect
@@ -13,6 +12,8 @@ var _title: Label
 var _cards: BoxContainer
 var _reroll: Button
 var _choices: Array[Dictionary] = []
+var _roll: Callable
+var _sub: Label
 
 
 func _ready() -> void:
@@ -37,10 +38,9 @@ func _ready() -> void:
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
 	_title.add_theme_constant_override("outline_size", 10)
 	v.add_child(_title)
-	var sub := Label.new()
-	sub.text = "Choisis un bonus"
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
+	_sub = Label.new()
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_sub)
 	_cards = BoxContainer.new()
 	_cards.add_theme_constant_override("separation", 20)
 	v.add_child(_cards)
@@ -55,9 +55,12 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 
 
-func open(level: int) -> void:
-	_title.text = "Niveau %d !" % level
-	_choices = Upgrades.roll_choices(player)
+## roll : fonction sans argument qui tire de nouvelles cartes (utilisée aussi pour la relance).
+func open(title: String, subtitle: String, roll: Callable) -> void:
+	_title.text = title
+	_sub.text = subtitle
+	_roll = roll
+	_choices = roll.call()
 	_build_cards()
 	show()
 
@@ -74,6 +77,8 @@ func _build_cards() -> void:
 		var border := Color("5cc26b") if choice.type == "passive" else UiStyle.ACCENT
 		if choice.type == "weapon" and choice.level == 1:
 			border = Color("f2d64b")
+		if choice.type == "weapon" and choice.level == Upgrades.ULTIMATE_LEVEL:
+			border = Color("e0403a")
 		UiStyle.style_button(b, border)
 		b.pressed.connect(_on_card_pressed.bind(choice))
 		_cards.add_child(b)
@@ -87,7 +92,8 @@ func _layout() -> void:
 		return
 	var portrait := UiStyle.is_portrait(self)
 	_cards.vertical = portrait
-	var card_size := Vector2(600, 150) if portrait else Vector2(340, 190)
+	var n := maxi(_choices.size(), 3)
+	var card_size := Vector2(600, 150 if n <= 3 else 120) if portrait else Vector2(340 if n <= 3 else 260, 190)
 	for b in _cards.get_children():
 		(b as Control).custom_minimum_size = card_size
 
@@ -101,7 +107,7 @@ func _on_reroll() -> void:
 	if rerolls_left <= 0:
 		return
 	rerolls_left -= 1
-	_choices = Upgrades.roll_choices(player)
+	_choices = _roll.call()
 	_build_cards()
 
 

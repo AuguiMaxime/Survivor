@@ -17,7 +17,7 @@ func _physics_process(delta: float) -> void:
 	_cooldown_left -= delta
 	if _cooldown_left <= 0.0:
 		if fire():
-			_cooldown_left = get_cooldown()
+			_cooldown_left = get_cooldown() * player.cooldown_mult
 		else:
 			_cooldown_left = 0.1 # pas de cible : on réessaie vite
 
@@ -33,6 +33,26 @@ func fire() -> bool:
 
 func scaled_damage(base: float) -> float:
 	return base * player.damage_mult
+
+
+func is_ultimate() -> bool:
+	return level >= Upgrades.ULTIMATE_LEVEL
+
+
+## Inflige des dégâts en prévenant le joueur (capacités de héros, statistiques).
+func hit(z: Zombie, amount: float, knock_dir := Vector2.ZERO, knock_force := 0.0) -> void:
+	z.last_hit_by = id
+	z.take_damage(amount, knock_dir, knock_force)
+
+
+## Rectangle du monde visible à l'écran (pour les rebonds sur les bords).
+func view_rect() -> Rect2:
+	var cam := get_viewport().get_camera_2d()
+	var size := get_viewport_rect().size
+	if cam == null:
+		return Rect2(player.global_position - size / 2.0, size)
+	size /= cam.zoom
+	return Rect2(cam.get_screen_center_position() - size / 2.0, size)
 
 
 func zombies() -> Array[Node]:
@@ -52,7 +72,6 @@ func nearest_zombie(from: Vector2, max_range: float) -> Zombie:
 
 func zombies_in_radius(center: Vector2, radius: float) -> Array[Zombie]:
 	var result: Array[Zombie] = []
-	var r2 := radius * radius
 	for z in zombies():
 		var zz := z as Zombie
 		var r := radius + zz.radius

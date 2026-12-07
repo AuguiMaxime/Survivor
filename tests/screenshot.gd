@@ -1,30 +1,44 @@
 extends SceneTree
 ## Capture d'écran après N secondes de partie en pilote automatique.
-## Usage : godot --resolution 720x1280 --fixed-fps 60 --script res://tests/screenshot.gd -- 60 sortie.png [levelup]
+## Usage : godot --resolution 720x1280 --fixed-fps 60 --script res://tests/screenshot.gd -- <secondes> <sortie.png> [héros] [zone] [levelup] [ultimes] [boss] [camp]
 
 var _main: Node
 var _frames := 0
 var _target := 600
 var _out := "user://capture.png"
-var _levelup := false
+var _args: PackedStringArray
 var _done := false
 
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
-	if args.size() > 0: _target = int(args[0]) * 60
-	if args.size() > 1: _out = args[1]
-	_levelup = args.size() > 2 and args[2] == "levelup"
+	_args = OS.get_cmdline_user_args()
+	if _args.size() > 0: _target = int(_args[0]) * 60
+	if _args.size() > 1: _out = _args[1]
+	if "camp" in _args:
+		_main = (load("res://scenes/camp.tscn") as PackedScene).instantiate()
+		root.add_child(_main)
+		return
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.autoplay = true
+	if _args.size() > 2: _main.hero_override = _args[2]
+	if _args.size() > 3: _main.zone_override = int(_args[3])
 	root.add_child(_main)
 
 
 func _process(_delta: float) -> bool:
 	_frames += 1
-	if _frames == _target and _levelup:
-		_main.autoplay = false
-		_main._on_player_leveled_up()
+	if not "camp" in _args:
+		if _frames == 2 and "ultimes" in _args:
+			for id in ["pistol", "saw", "laser", "pulse", "wrench", "flamethrower"]:
+				if not _main.player.weapons.has(id):
+					_main.player.add_weapon(id)
+				_main.player.weapons[id].level = Upgrades.ULTIMATE_LEVEL
+		if _frames == maxi(_target - 240, 3) and "boss" in _args:
+			_main.spawn_boss("boucher")
+		if _frames == _target and "levelup" in _args:
+			_main.autoplay = false
+			_main._pending_levels += 1
+			_main._open_next_menu()
 	if _frames == _target + 10 and not _done:
 		_done = true
 		_capture()

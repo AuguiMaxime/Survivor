@@ -9,6 +9,9 @@ var target := Vector2.ZERO
 var radius := 60.0
 var tick_damage := 6.0
 var duration := 3.0
+var grows := false # Napalm : la flaque grandit
+var skip_flight := false
+var source := "molotov"
 
 var _start := Vector2.ZERO
 var _t := 0.0
@@ -19,6 +22,8 @@ var _tick_left := 0.0
 func _ready() -> void:
 	_start = global_position
 	z_index = -1
+	if skip_flight:
+		_burning = true
 
 
 func _physics_process(delta: float) -> void:
@@ -34,6 +39,8 @@ func _physics_process(delta: float) -> void:
 		if _tick_left <= 0.0:
 			_tick_left = TICK
 			_burn()
+		if grows:
+			radius += 25.0 * delta
 		if _t >= duration:
 			queue_free()
 	queue_redraw()
@@ -44,6 +51,7 @@ func _burn() -> void:
 		var zz := z as Zombie
 		var r := radius + zz.radius * 0.5
 		if global_position.distance_squared_to(zz.global_position) <= r * r:
+			zz.last_hit_by = source
 			zz.take_damage(tick_damage)
 
 

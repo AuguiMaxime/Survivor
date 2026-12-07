@@ -1,6 +1,7 @@
 class_name Player
 extends CharacterBody2D
-## Le survivant contrôlé par le joueur (Léo pour le prototype).
+## Le survivant contrôlé par le joueur. Ses statistiques viennent du héros choisi
+## et des améliorations permanentes achetées au camp.
 ## Se déplace au joystick (ou ZQSD / WASD / flèches), les armes tirent seules.
 
 signal hp_changed(hp: float, max_hp: float)
@@ -12,11 +13,16 @@ const BASE_SPEED := 200.0 # « vitesse 100 » du GDD
 const BASE_MAX_HP := 100.0
 const BASE_PICKUP_RADIUS := 60.0
 const FIRST_LEVEL_XP := 5.0
-const XP_GROWTH := 1.12
+const XP_GROWTH := 1.10
 
-## Capacité de Léo : +10 % d'XP.
-@export var xp_mult := 1.1
-@export var starting_weapon := "pistol"
+var hero_id := "leo"
+var xp_mult := 1.0
+var regen := 0.0 # PV par seconde
+var extra_bounces := 0
+var cooldown_mult := 1.0
+var passive_slots := 3
+var pickup_radius := BASE_PICKUP_RADIUS
+var color := Color("3d6fa8")
 
 var joystick: TouchJoystick
 var autopilot := false # utilisé par le test automatique
@@ -36,6 +42,9 @@ var is_dead := false
 
 var _hurt_flash := 0.0
 var _time := 0.0
+var _burst_t := 0.0 # Kara : cadence doublée
+var _pull_target := Vector2.ZERO
+var _pull_t := 0.0
 
 @onready var weapons_root: Node2D = $Weapons
 @onready var pickup_area: Area2D = $PickupArea
@@ -49,10 +58,22 @@ func _ready() -> void:
 	pickup_shape.shape = shape
 
 
-## Appelé par Main une fois le joueur dans l'arbre.
-func start(projectiles_root: Node2D) -> void:
+## Appelé par Main une fois le joueur dans l'arbre : applique le héros et les améliorations du camp.
+func start(projectiles_root: Node2D, hero: String) -> void:
 	_projectiles_root = projectiles_root
-	add_weapon(starting_weapon)
+	hero_id = hero
+	var h: Dictionary = Heroes.HEROES[hero]
+	color = h.color
+	max_hp = BASE_MAX_HP * float(h.get("hp_mult", 1.0)) * (1.0 + Save.bonus("max_hp"))
+	hp = max_hp
+	speed_mult = float(h.get("speed_mult", 1.0)) * (1.0 + Save.bonus("speed"))
+	damage_mult = float(h.get("damage_mult", 1.0)) * (1.0 + Save.bonus("damage"))
+	xp_mult = float(h.get("xp_mult", 1.0))
+	regen = float(h.get("regen", 0.0))
+	extra_bounces = int(h.get("extra_bounces", 0))
+	passive_slots = Save.passive_slots()
+	set_pickup_radius(BASE_PICKUP_RADIUS * (1.0 + Save.bonus("magnet")))
+	add_weapon(h.weapon)
 	hp_changed.emit(hp, max_hp)
 	xp_changed.emit(xp, xp_needed, level)
 
@@ -67,10 +88,36 @@ func _physics_process(delta: float) -> void:
 	velocity = input * BASE_SPEED * speed_mult
 	if input.length() > 0.1:
 		facing = input.normalized()
+	if _pull_t > 0.0:
+		_pull_t -= delta
+		velocity = (_pull_target - global_position) * 6.0
 	move_and_slide()
 	if _hurt_flash > 0.0:
 		_hurt_flash -= delta
+	if regen > 0.0 and hp < max_hp:
+		heal(regen * delta)
+	_update_hero_ability(delta)
 	queue_redraw()
+
+
+func _update_hero_ability(delta: float) -> void:
+	if hero_id != "kara":
+		return
+	_burst_t += delta
+	var in_burst := fmod(_burst_t, 30.0) >= 27.0
+	cooldown_mult = 0.5 if in_burst else 1.0
+
+
+## Bruno : un coup qui touche 5 zombies ou plus soigne.
+func on_melee_hits(count: int) -> void:
+	if hero_id == "bruno" and count >= 5:
+		heal(2.0)
+
+
+## Crochet du Boucher : le joueur est tiré vers ce point.
+func pull_towards(target: Vector2) -> void:
+	_pull_target = target
+	_pull_t = 0.3
 
 
 func _read_input() -> Vector2:
@@ -88,17 +135,34 @@ func _read_input() -> Vector2:
 	return Vector2.ZERO
 
 
-## Pilote automatique très simple pour les tests : fuit les zombies proches en tournant.
+## Pilote automatique très simple pour les tests : fuit les zombies trop proches,
+## sinon ramasse les éclats, sinon s'approche de la horde.
 func _autopilot_input() -> Vector2:
 	var away := Vector2.ZERO
+	var nearest_z: Node2D = null
+	var nearest_d := INF
 	for z in get_tree().get_nodes_in_group("zombies"):
 		var d := global_position - (z as Node2D).global_position
-		var l2 := d.length_squared()
-		if l2 < 350.0 * 350.0 and l2 > 1.0:
-			away += d / l2
-	if away == Vector2.ZERO:
-		return Vector2.RIGHT.rotated(_time * 0.3) * 0.5
-	return (away.normalized() + away.normalized().orthogonal() * 0.6).normalized()
+		var l := d.length()
+		if l < nearest_d:
+			nearest_d = l
+			nearest_z = z
+		if l < 110.0 and l > 1.0:
+			away += d / (l * l)
+	if away != Vector2.ZERO:
+		return (away.normalized() + away.normalized().orthogonal() * 0.5).normalized()
+	var best_gem: Node2D = null
+	var best_g := 500.0
+	for g in get_tree().get_nodes_in_group("gems"):
+		var l := global_position.distance_to((g as Node2D).global_position)
+		if l < best_g:
+			best_g = l
+			best_gem = g
+	if best_gem:
+		return (best_gem.global_position - global_position).normalized()
+	if nearest_z and nearest_d > 140.0:
+		return (nearest_z.global_position - global_position).normalized() * 0.7
+	return Vector2.RIGHT.rotated(_time * 0.3) * 0.5
 
 
 func take_damage(amount: float) -> void:
@@ -123,7 +187,7 @@ func add_xp(amount: float) -> void:
 	while xp >= xp_needed:
 		xp -= xp_needed
 		level += 1
-		xp_needed = roundf(xp_needed * XP_GROWTH * 10.0) / 10.0
+		xp_needed = roundf(xp_needed * XP_GROWTH + 1.0)
 		leveled_up.emit()
 	xp_changed.emit(xp, xp_needed, level)
 
@@ -161,6 +225,7 @@ func apply_upgrade(choice: Dictionary) -> void:
 
 
 func set_pickup_radius(radius: float) -> void:
+	pickup_radius = radius
 	(pickup_shape.shape as CircleShape2D).radius = radius
 
 
@@ -176,8 +241,10 @@ func _draw() -> void:
 	# Sac à dos
 	draw_circle(-facing * 10.0, 11.0, Color("4d5b3a"))
 	# Corps et contour clair (lisibilité dans la horde)
-	draw_circle(Vector2.ZERO, 17.0, Color("3d6fa8"))
+	draw_circle(Vector2.ZERO, 17.0, color)
 	draw_circle(Vector2.ZERO, 17.0, Color("f4efe2"), false, 3.0)
+	if cooldown_mult < 1.0:
+		draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 32, Color("ffd166"), 3.0)
 	# Tête
 	draw_circle(facing * 4.0, 9.0, body_color)
 	# Arme tenue

@@ -3,18 +3,28 @@
 Survivor mobile post-apocalyptique en 2D vue du dessus, fait avec **Godot 4.7** et **GDScript**.
 On se déplace, les armes tirent seules, on tue des zombies en masse pour gagner de l'XP et choisir des bonus.
 
-## État : prototype de la boucle de base
+## État : prototype jouable
 
-- Joystick tactile flottant (moitié basse en portrait, moitié gauche en paysage). Sur ordinateur : souris, ZQSD/WASD ou flèches.
-- Héros : Léo (100 PV, +10 % d'XP), qui commence avec le pistolet.
-- 3 armes qui montent jusqu'au niveau 8 : pistolet, clé à molette, cocktail Molotov.
-- 3 objets passifs jusqu'au niveau 5 : PV max, vitesse, dégâts.
-- 2 zombies : rôdeur, puis coureur à partir de 2 minutes. Les PV montent de 8 % par minute, et un cercle de zombies se referme chaque minute.
-- Éclats d'XP attirés par le joueur, montée de niveau avec 3 cartes au choix et 1 relance par partie.
-- Pause (bouton ou Échap, et automatique quand l'appli passe en arrière-plan), fin de partie, victoire à 15 minutes.
-- Portrait et paysage à la même échelle : on voit plus loin sur les côtés en paysage, plus loin en haut et en bas en portrait.
+- **Camp** (écran d'accueil) : niveau de compte, ferraille, 4 améliorations permanentes, choix du héros et de la zone. Sauvegarde dans `user://sauvegarde.json`.
+- **6 héros**, chacun avec une attaque de départ, une capacité et un défaut : Léo (pistolet), Bruno (clé à molette), Kara (laser), Inès (lance-flammes), Nadia (pulsation), Sam (disque de scie).
+- **7 attaques** du niveau 1 au niveau 8, puis une **arme ultime** au niveau 9 : pistolet, clé à molette (coup devant), disque de scie (rebondit sur les bords de l'écran), pulsation (zone autour), lance-flammes, laser, cocktail Molotov.
+- **Montée de niveau** : 3 cartes pour améliorer une attaque ou un objet passif (PV max, vitesse, dégâts).
+- **Boss** : un mini-boss toutes les 2 minutes (Le Gros, La Cracheuse), qui lâche un coffre avec une nouvelle attaque au choix. Le Boucher arrive à 14 minutes ; le tuer termine la zone. Attaques annoncées par une zone rouge au sol, et phase de rage sous 30 % de PV.
+- **5 types de zombies** : rôdeur, coureur, gonflé (explose), chien zombie (en meute), cracheur (tire de l'acide). Élites à partir de la zone 2.
+- **3 zones** de difficulté croissante : PV ×1, ×1,8 et ×3, avec des zombies plus durs plus tôt.
+- **Compte** : XP de compte à chaque zombie tué (emplacements d'objets passifs, relances, 4e carte) et ferraille pour les améliorations permanentes.
+- Joystick tactile flottant, portrait et paysage à la même échelle, pause automatique en arrière-plan.
 
 Les graphismes sont dessinés en code (formes simples) en attendant les vrais assets.
+
+### Raccourcis de développement (éditeur seulement)
+
+| Touche | Effet |
+|---|---|
+| F1 | Monter d'un niveau |
+| F2 | Faire apparaître un mini-boss |
+| F3 | Faire apparaître le boss de la zone |
+| F4 | Avancer le temps d'une minute |
 
 ## Lancer le jeu
 
@@ -26,10 +36,11 @@ Pour tester le paysage, redimensionner la fenêtre en format large.
 
 ## Tests automatiques
 
-Partie en pilote automatique pendant 120 secondes, avec un bilan toutes les 10 secondes :
+Partie en pilote automatique, avec un bilan toutes les 10 secondes. Options : héros, zone (0 à 2), `boss` (fait venir les 3 boss), `ultimes` (6 armes ultimes d'office).
 
 ```
-godot --headless --fixed-fps 60 --script res://tests/smoke_test.gd -- 120
+godot --headless --fixed-fps 60 --script res://tests/smoke_test.gd -- 120 leo 0
+godot --headless --fixed-fps 60 --script res://tests/smoke_test.gd -- 90 kara 1 boss ultimes
 ```
 
 Capture d'écran après 60 secondes (ajouter `levelup` pour afficher l'écran de choix) :
@@ -42,14 +53,15 @@ godot --resolution 720x1280 --fixed-fps 60 --script res://tests/screenshot.gd --
 
 | Dossier | Contenu |
 |---|---|
-| `scenes/` | Scènes : partie (`main.tscn`), joueur, zombie, projectile, éclat |
+| `scenes/` | Scènes : camp (`camp.tscn`), partie (`main.tscn`), joueur, zombie, boss, projectile, éclat |
 | `scripts/` | Logique du jeu : partie, joueur, zombies, sol |
 | `scripts/weapons/` | Armes (une classe par arme, base commune `weapon.gd`) |
-| `scripts/data/` | Données à équilibrer : types de zombies, catalogue des bonus |
-| `scripts/ui/` | Interface : HUD, joystick, écran de niveau, menus |
+| `scripts/data/` | Données à équilibrer : héros, zombies, zones, boss, attaques et bonus |
+| `scripts/core/` | Sauvegarde et progression du compte (`Save`) |
+| `scripts/ui/` | Interface : camp, HUD, joystick, écran de niveau et de coffre, menus |
 | `tests/` | Test de fumée et captures d'écran |
 
-Pour équilibrer, commencer par `scripts/data/zombie_types.gd`, `scripts/data/upgrades.gd` et les fonctions `_stats()` des armes.
+Pour équilibrer, commencer par `scripts/data/zombie_types.gd`, `scripts/data/heroes.gd`, `scripts/data/upgrades.gd`, `scripts/core/save.gd` et les fonctions `_stats()` des armes.
 
 ## Règles du dépôt (public)
 

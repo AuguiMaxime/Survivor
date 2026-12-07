@@ -14,6 +14,9 @@ func _stats() -> Dictionary:
 	if level >= 8:
 		s.tick_damage += 4.0
 		s.radius *= 1.25
+	if is_ultimate():
+		s.duration += 2.0
+		s.radius *= 1.2
 	return s
 
 
@@ -36,5 +39,7 @@ func fire() -> bool:
 		flask.radius = s.radius
 		flask.tick_damage = scaled_damage(s.tick_damage)
 		flask.duration = s.duration
+		flask.grows = is_ultimate()
+		flask.source = id
 		projectiles_root.add_child(flask)
 	return true
