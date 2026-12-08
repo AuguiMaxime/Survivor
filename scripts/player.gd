@@ -45,6 +45,7 @@ var _time := 0.0
 var _burst_t := 0.0 # Kara : cadence doublée
 var _pull_target := Vector2.ZERO
 var _pull_t := 0.0
+var artifacts: ArtifactEffects
 
 @onready var weapons_root: Node2D = $Weapons
 @onready var pickup_area: Area2D = $PickupArea
@@ -74,6 +75,10 @@ func start(projectiles_root: Node2D, hero: String) -> void:
 	passive_slots = Save.passive_slots()
 	set_pickup_radius(BASE_PICKUP_RADIUS * (1.0 + Save.bonus("magnet")))
 	add_weapon(h.weapon)
+	artifacts = ArtifactEffects.new()
+	artifacts.name = "Artefacts"
+	add_child(artifacts)
+	artifacts.setup(self, Artifacts.equipped())
 	hp_changed.emit(hp, max_hp)
 	xp_changed.emit(xp, xp_needed, level)
 
@@ -101,11 +106,14 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_hero_ability(delta: float) -> void:
-	if hero_id != "kara":
-		return
-	_burst_t += delta
-	var in_burst := fmod(_burst_t, 30.0) >= 27.0
-	cooldown_mult = 0.5 if in_burst else 1.0
+	var mult := 1.0
+	if hero_id == "kara":
+		_burst_t += delta
+		if fmod(_burst_t, 30.0) >= 27.0:
+			mult = 0.5
+	if artifacts:
+		mult *= artifacts.cooldown_mult()
+	cooldown_mult = mult
 
 
 ## Bruno : un coup qui touche 5 zombies ou plus soigne.
@@ -167,6 +175,9 @@ func _autopilot_input() -> Vector2:
 
 func take_damage(amount: float) -> void:
 	if is_dead:
+		return
+	if artifacts and artifacts.absorb_hit():
+		_hurt_flash = 0.0
 		return
 	hp -= maxf(amount - armor, 1.0)
 	_hurt_flash = 0.15

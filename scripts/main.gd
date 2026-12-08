@@ -14,6 +14,15 @@ const SPAWN_MARGIN := 80.0
 const MINI_BOSS_EVERY := 120.0
 const BOSS_TIME := 14.0 * 60.0
 
+## Fusion des éclats d'XP : au-delà de GEM_MERGE_START éclats au sol, ceux qui sont au moins
+## GEM_MERGE_COUNT dans une même case de GEM_MERGE_CELL px fusionnent en un seul (somme des valeurs).
+## Au-delà de GEM_HARD_CAP, on fusionne plus large pour ne jamais dépasser ce nombre (anti-lag).
+const GEM_MERGE_START := 60
+const GEM_MERGE_CELL := 140.0
+const GEM_MERGE_COUNT := 6
+const GEM_HARD_CAP := 250
+const GEM_MERGE_EVERY := 0.5
+
 ## Test automatique : le joueur se déplace seul et prend toujours la première carte.
 @export var autoplay := false
 ## Remplace le héros et la zone de la sauvegarde (tests).
@@ -37,6 +46,8 @@ var _boss_spawned := false
 var _pending_levels := 0
 var _pending_chests := 0
 var _boss: Boss
+var _merge_t := 0.0
+var _artifacts_before: Array[String] = []
 var map: GameMap
 
 @onready var player: Player = $World/Player
@@ -66,7 +77,9 @@ func _ready() -> void:
 	player.leveled_up.connect(_on_player_leveled_up)
 	player.died.connect(_on_player_died)
 	player.start(projectiles_root, hero)
-	level_up_menu.rerolls_left = Save.rerolls()
+	player.artifacts.triggered.connect(_on_artifact_triggered)
+	_artifacts_before = Artifacts.unlocked()
+	level_up_menu.rerolls_left = Save.rerolls() + int(Artifacts.total("rerolls"))
 	level_up_menu.chosen.connect(_on_upgrade_chosen)
 	hud.pause_pressed.connect(open_pause)
 	hud.map_pressed.connect(open_map)
@@ -118,6 +131,65 @@ func _physics_process(delta: float) -> void:
 	hud.set_boss(_boss if is_instance_valid(_boss) else null)
 	_update_spawning(delta)
 	_update_bosses()
+	_merge_t += delta
+	if _merge_t >= GEM_MERGE_EVERY:
+		_merge_t = 0.0
+		merge_gems()
+	hud.set_artifacts(player.artifacts)
+
+
+func _on_artifact_triggered(id: String) -> void:
+	if id in ["aimant", "onde"]:
+		hud.show_banner(Artifacts.ARTIFACTS[id].name + " !", 1.5)
+
+
+# --- Fusion des éclats d'XP ----------------------------------------------
+
+## Fusionne les éclats posés au sol (pas ceux déjà attirés par le joueur). Retourne le nombre supprimé.
+func merge_gems() -> int:
+	var gems := gems_root.get_children().filter(func(g: Node) -> bool:
+		return g is XpGem and not g.is_queued_for_deletion() and not (g as XpGem).is_attracted())
+	if gems.size() <= GEM_MERGE_START:
+		return 0
+	var removed := _merge_pass(gems, GEM_MERGE_CELL, GEM_MERGE_COUNT)
+	# Toujours trop d'éclats : cases de plus en plus grandes, fusion dès 2 éclats.
+	var cell := GEM_MERGE_CELL * 2.0
+	while gems.size() - removed > GEM_HARD_CAP and cell < 20000.0:
+		gems = gems.filter(func(g: Node) -> bool: return not g.is_queued_for_deletion())
+		removed += _merge_pass(gems, cell, 2)
+		cell *= 2.0
+	return removed
+
+
+func _merge_pass(gems: Array, cell: float, min_count: int) -> int:
+	var cells := {}
+	for g in gems:
+		var gem := g as XpGem
+		if gem.is_queued_for_deletion():
+			continue
+		var k := Vector2i((gem.global_position / cell).floor())
+		if not cells.has(k):
+			cells[k] = []
+		cells[k].append(gem)
+	var removed := 0
+	for k in cells:
+		var group: Array = cells[k]
+		if group.size() < min_count:
+			continue
+		var total := 0
+		var center := Vector2.ZERO
+		for gem in group:
+			total += gem.value
+			center += gem.global_position
+		center /= group.size()
+		# On garde le premier éclat, qui prend la somme ; les autres disparaissent.
+		var keep: XpGem = group[0]
+		keep.global_position = center
+		keep.set_value(total)
+		for i in range(1, group.size()):
+			group[i].queue_free()
+		removed += group.size() - 1
+	return removed
 
 
 # --- Vagues --------------------------------------------------------------
@@ -351,6 +423,9 @@ func _end_run(victory: bool) -> void:
 	map_view.close()
 	get_tree().paused = true
 	var unlocked := Save.add_run_rewards(run_account_xp, run_scrap, kills, run_bosses, int(elapsed))
+	for id in Artifacts.unlocked():
+		if not id in _artifacts_before:
+			unlocked.append("Nouvel artéfact : " + Artifacts.ARTIFACTS[id].name)
 	var title := "Zone terminée !" if victory else "Tu es tombé"
 	var t := int(elapsed)
 	var body := "Temps : %02d:%02d\nZombies tués : %d\nNiveau : %d\n\n+%d XP de compte\n+%d ferraille" % [

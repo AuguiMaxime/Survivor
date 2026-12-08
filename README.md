@@ -14,6 +14,8 @@ On se déplace, les armes tirent seules, on tue des zombies en masse pour gagner
 - **3 zones** de difficulté croissante : PV ×1, ×1,8 et ×3, avec des zombies plus durs plus tôt.
 - **Compte** : XP de compte à chaque zombie tué (emplacements d'objets passifs, relances, 4e carte) et ferraille pour les améliorations permanentes.
 - **Cartes et objectifs secrets** : chaque zone a sa carte (limites, obstacles) avec 3 objectifs secrets : ramasser des objets cachés, rester dans une zone, ou y tuer des zombies. Les indices s'affichent au camp, en entrant dans la zone et sur l'écran **Carte** (bouton en haut à droite, ou touche M), qui montre les zones à trouver. Récompenses : Inès, Sam et Kara, le Molotov et le laser sont verrouillés jusqu'à leur secret ; les autres secrets donnent de la ferraille.
+- **Artéfacts** (bouton « Artéfacts » du camp) : 8 bonus passifs, 3 équipés au maximum, débloqués uniquement par des missions (jamais vendus) : tuer X zombies au total (jusqu'à 2 millions pour le Crâne du Roi Rouillé), vaincre des boss, survivre 10 minutes, niveau de compte, secrets réussis, ou ramasser l'objet sur une carte (Bouclier anti-émeute, dans le fourgon de l'Autoroute). Effets : aimant à XP toutes les 2 min, adrénaline (cadence doublée 6 s toutes les 30 s), régénération, onde de choc, bouclier, +XP/attraction, +1 relance, +25 % dégâts. Données dans `scripts/data/artifacts.gd`, effets dans `scripts/artifact_effects.gd`. En version debug, un bouton de l'écran Artéfacts les débloque tous pour tester.
+- **Fusion des éclats d'XP** : au-delà de 60 éclats au sol, ceux qui sont au moins 6 dans un carré de 140 px fusionnent en un seul éclat qui vaut leur somme (vert, rouge puis violet selon la valeur). Jamais plus de 250 éclats au sol : au-delà, la fusion s'élargit. Réglages en tête de `scripts/main.gd`.
 - Joystick tactile flottant, portrait et paysage à la même échelle, pause automatique en arrière-plan.
 
 Les graphismes sont dessinés en code (formes simples) en attendant les vrais assets.
@@ -44,7 +46,7 @@ Réglages dans l'inspecteur :
 |---|---|
 | `GameMap` (racine) | nom, taille, départ du joueur, couleurs du sol |
 | `MapObstacle` | taille, style (bâtiment, voiture, mur, caisses), couleur ; se tourne avec l'outil rotation |
-| `SecretObjective` | identifiant (ne plus le changer une fois publié : il sert à la sauvegarde), titre révélé, indice, type (ramasser / rester / tuer), rayon, cible (secondes ou zombies), récompense (héros, attaque ou ferraille), zone visible ou non sur la carte |
+| `SecretObjective` | identifiant (ne plus le changer une fois publié : il sert à la sauvegarde), titre révélé, indice, type (ramasser / rester / tuer), rayon, cible (secondes ou zombies), récompense (héros, attaque, ferraille ou artéfact), zone visible ou non sur la carte |
 | `SecretItem` | nom de l'objet, couleur ; peut être n'importe où sur la carte |
 
 Un héros ou une attaque donné en récompense est automatiquement verrouillé tant que son secret n'est pas réussi : pour verrouiller Bruno, il suffit de créer un secret qui le donne. Les objets ramassés et les secrets réussis sont gardés dans la sauvegarde.
@@ -70,6 +72,12 @@ Cartes et secrets (vérifie les 3 cartes et réussit les 3 secrets de la Banlieu
 
 ```
 godot --headless --fixed-fps 60 --script res://tests/secrets_test.gd
+```
+
+Artéfacts (missions, 3 au maximum, effets en partie) et fusion de 2 000 éclats sans perte d'XP :
+
+```
+godot --headless --fixed-fps 60 --script res://tests/artifacts_test.gd
 ```
 
 Capture d'écran après 60 secondes (ajouter `levelup` pour afficher l'écran de choix, `carte` pour l'écran Carte, `secret` pour se placer dans une zone secrète) :

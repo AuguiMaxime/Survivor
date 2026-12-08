@@ -73,6 +73,8 @@ static func reward_text(reward: int, id: String, amount: int) -> String:
 			return "Nouveau héros : " + str(Heroes.HEROES.get(id, {}).get("name", id))
 		SecretObjective.Reward.WEAPON:
 			return "Nouvelle attaque : " + str(Upgrades.WEAPONS.get(id, {}).get("name", id))
+		SecretObjective.Reward.ARTIFACT:
+			return "Nouvel artéfact : " + str(Artifacts.ARTIFACTS.get(id, {}).get("name", id))
 	return "+%d ferraille" % amount
 
 

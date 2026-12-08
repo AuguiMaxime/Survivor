@@ -1,6 +1,7 @@
 extends SceneTree
 ## Capture d'écran après N secondes de partie en pilote automatique.
-## Usage : godot --resolution 720x1280 --fixed-fps 60 --script res://tests/screenshot.gd -- <secondes> <sortie.png> [héros] [zone] [levelup] [ultimes] [boss] [camp] [carte] [secret]
+## Usage : godot --resolution 720x1280 --fixed-fps 60 --script res://tests/screenshot.gd -- <secondes> <sortie.png> [héros] [zone] [levelup] [ultimes] [boss] [camp] [artefacts] [carte] [secret]
+##   artefacts : avec camp, affiche l'écran des artéfacts
 ##   carte  : ouvre l'écran Carte au moment de la capture
 ##   secret : place le joueur dans la zone du 2e objectif secret de la carte
 
@@ -18,6 +19,8 @@ func _initialize() -> void:
 	if _args.size() > 1: _out = _args[1]
 	if "camp" in _args:
 		_main = (load("res://scenes/camp.tscn") as PackedScene).instantiate()
+		if "artefacts" in _args:
+			_main._view = "artifacts"
 		root.add_child(_main)
 		return
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
