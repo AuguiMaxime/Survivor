@@ -1,0 +1,200 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/maps/game_map.gd" id="1_q0ros"]
+[ext_resource type="Script" path="res://scripts/maps/map_obstacle.gd" id="2_h234x"]
+[ext_resource type="Script" path="res://scripts/maps/secret_objective.gd" id="3_f6pyk"]
+[ext_resource type="Script" path="res://scripts/maps/secret_item.gd" id="4_ohy52"]
+
+[node name="Banlieue" type="Node2D" unique_id=409854844]
+script = ExtResource("1_q0ros")
+map_name = "Banlieue"
+ground_colors = PackedColorArray(0.23137255, 0.22745098, 0.20392157, 1, 0.24313726, 0.23921569, 0.21176471, 1, 0.22352941, 0.21960784, 0.19607843, 1, 0.2509804, 0.23921569, 0.20392157, 1)
+
+[node name="Obstacles" type="Node2D" parent="." unique_id=938800281]
+
+[node name="Obstacle1" type="StaticBody2D" parent="Obstacles" unique_id=671823851]
+position = Vector2(-1700, -1500)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle2" type="StaticBody2D" parent="Obstacles" unique_id=1243686410]
+position = Vector2(-1000, -1700)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle3" type="StaticBody2D" parent="Obstacles" unique_id=163699636]
+position = Vector2(-1800, -700)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle4" type="StaticBody2D" parent="Obstacles" unique_id=35744187]
+position = Vector2(-700, -900)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle5" type="StaticBody2D" parent="Obstacles" unique_id=1704734666]
+position = Vector2(-1900, 600)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle6" type="StaticBody2D" parent="Obstacles" unique_id=1117543226]
+position = Vector2(-1100, 900)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle7" type="StaticBody2D" parent="Obstacles" unique_id=765374368]
+position = Vector2(-1700, 1700)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle8" type="StaticBody2D" parent="Obstacles" unique_id=1723783245]
+position = Vector2(-500, 1800)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle9" type="StaticBody2D" parent="Obstacles" unique_id=472276495]
+position = Vector2(700, -900)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle10" type="StaticBody2D" parent="Obstacles" unique_id=300529808]
+position = Vector2(400, -1900)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(300, 240)
+color = Color(0.3529412, 0.2901961, 0.24313726, 1)
+
+[node name="Obstacle11" type="StaticBody2D" parent="Obstacles" unique_id=1335045593]
+position = Vector2(1700, 600)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(900, 400)
+color = Color(0.3019608, 0.33333334, 0.3764706, 1)
+
+[node name="Obstacle12" type="StaticBody2D" parent="Obstacles" unique_id=227924417]
+position = Vector2(1250, 1250)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.48235294, 0.22745098, 0.18039216, 1)
+
+[node name="Obstacle13" type="StaticBody2D" parent="Obstacles" unique_id=821892193]
+position = Vector2(1700, 1600)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.48235294, 0.22745098, 0.18039216, 1)
+
+[node name="Obstacle14" type="StaticBody2D" parent="Obstacles" unique_id=560907694]
+position = Vector2(2000, 1150)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.48235294, 0.22745098, 0.18039216, 1)
+
+[node name="Obstacle15" type="StaticBody2D" parent="Obstacles" unique_id=253629336]
+position = Vector2(1100, 1750)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.48235294, 0.22745098, 0.18039216, 1)
+
+[node name="Obstacle16" type="StaticBody2D" parent="Obstacles" unique_id=223769479]
+position = Vector2(1500, -900)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(900, 30)
+style = 2
+color = Color(0.41960785, 0.3529412, 0.26666668, 1)
+
+[node name="Obstacle17" type="StaticBody2D" parent="Obstacles" unique_id=974376951]
+position = Vector2(1060, -1500)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(30, 600)
+style = 2
+color = Color(0.41960785, 0.3529412, 0.26666668, 1)
+
+[node name="Obstacle18" type="StaticBody2D" parent="Obstacles" unique_id=255344866]
+position = Vector2(2000, -2000)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(160, 160)
+style = 3
+color = Color(0.47843137, 0.3764706, 0.25882354, 1)
+
+[node name="Obstacle19" type="StaticBody2D" parent="Obstacles" unique_id=1711996163]
+position = Vector2(300, 700)
+rotation = 0.5235988
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(140, 70)
+style = 1
+color = Color(0.22745098, 0.32941177, 0.4392157, 1)
+
+[node name="Obstacle20" type="StaticBody2D" parent="Obstacles" unique_id=845837100]
+position = Vector2(-300, 400)
+script = ExtResource("2_h234x")
+obstacle_size = Vector2(240, 80)
+style = 3
+color = Color(0.47843137, 0.3764706, 0.25882354, 1)
+
+[node name="Objectifs" type="Node2D" parent="." unique_id=1842607878]
+
+[node name="Radio" type="Node2D" parent="Objectifs" unique_id=56676578]
+position = Vector2(-1350, -1150)
+script = ExtResource("3_f6pyk")
+objective_id = "radio"
+title = "La radio du pavillon"
+hint = "Un radioamateur a semé les pièces de son émetteur dans tout le quartier. Il en manque 4."
+target = 0
+reward_id = "ines"
+reward_amount = 0
+
+[node name="Objet1" type="Node2D" parent="Objectifs/Radio" unique_id=1776114836]
+position = Vector2(950, -350)
+script = ExtResource("4_ohy52")
+item_name = "Pièce de radio"
+
+[node name="Objet2" type="Node2D" parent="Objectifs/Radio" unique_id=1574309066]
+position = Vector2(-750, 2350)
+script = ExtResource("4_ohy52")
+item_name = "Pièce de radio"
+
+[node name="Objet3" type="Node2D" parent="Objectifs/Radio" unique_id=1636572266]
+position = Vector2(2150, 3150)
+script = ExtResource("4_ohy52")
+item_name = "Pièce de radio"
+
+[node name="Objet4" type="Node2D" parent="Objectifs/Radio" unique_id=1905840012]
+position = Vector2(3450, 850)
+script = ExtResource("4_ohy52")
+item_name = "Pièce de radio"
+
+[node name="Parking" type="Node2D" parent="Objectifs" unique_id=1477155954]
+position = Vector2(1600, 1400)
+script = ExtResource("3_f6pyk")
+objective_id = "parking"
+title = "Le parking du supermarché"
+hint = "Les rôdeurs adorent le parking du supermarché, au sud-est. Fais-y un grand ménage."
+kind = 2
+radius = 420.0
+target = 120
+reward = 1
+reward_id = "molotov"
+reward_amount = 0
+
+[node name="Serre" type="Node2D" parent="Objectifs" unique_id=914172228]
+position = Vector2(1650, -1550)
+script = ExtResource("3_f6pyk")
+objective_id = "serre"
+title = "La serre des jardins"
+hint = "Une serre au nord-est cache des réserves. Tiens bon à l'intérieur le temps de fouiller."
+kind = 1
+radius = 230.0
+target = 25
+reward = 2
+reward_amount = 250

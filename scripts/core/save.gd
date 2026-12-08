@@ -1,7 +1,8 @@
 class_name Save
 extends RefCounted
 ## Progression du compte, gardée entre les parties dans user://sauvegarde.json :
-## XP de compte, ferraille, améliorations permanentes achetées, héros et zone choisis.
+## XP de compte, ferraille, améliorations permanentes achetées, héros et zone choisis,
+## objectifs secrets réussis et objets secrets ramassés (voir Secrets).
 ## Tout est statique : on écrit Save.data, Save.buy("damage")... depuis n'importe quel script.
 
 const PATH := "user://sauvegarde.json"
@@ -33,7 +34,8 @@ static var data := {}:
 
 static func _defaults() -> Dictionary:
 	return {"account_xp": 0, "account_level": 1, "scrap": 0, "upgrades": {}, "hero": "leo", "zone": 0,
-		"total_kills": 0, "bosses_killed": 0, "best_time": 0}
+		"total_kills": 0, "bosses_killed": 0, "best_time": 0,
+		"secrets": {}, "secret_items": {}}
 
 
 static func load_data() -> void:

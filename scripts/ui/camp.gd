@@ -1,11 +1,13 @@
 extends Control
 ## Le camp, entre deux parties : niveau de compte, ferraille, améliorations permanentes,
-## choix du héros et de la zone, puis « Partir ».
+## choix du héros et de la zone (avec les indices des objectifs secrets), puis « Partir ».
+## Les héros débloqués par un secret restent verrouillés tant que le secret n'est pas trouvé.
 
 const RUN_SCENE := "res://scenes/main.tscn"
 
 var _content: VBoxContainer
 var _hero_info: Label
+var _locked_info := ""
 
 
 func _ready() -> void:
@@ -71,21 +73,29 @@ func _build() -> void:
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
 	_content.add_child(grid)
+	if Secrets.is_hero_locked(str(Save.data.hero)):
+		Save.data.hero = "leo"
 	for id in Heroes.ORDER:
 		var h: Dictionary = Heroes.HEROES[id]
+		var locked := Secrets.is_hero_locked(id)
 		var b := Button.new()
-		b.text = "%s\n%s" % [h.name, Upgrades.WEAPONS[h.weapon].name]
+		b.text = "%s\n%s" % [h.name, "Verrouillé" if locked else Upgrades.WEAPONS[h.weapon].name]
 		b.custom_minimum_size = Vector2(205, 96)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_theme_font_size_override("font_size", 24)
 		b.focus_mode = Control.FOCUS_NONE
 		var selected: bool = Save.data.hero == id
-		UiStyle.style_button(b, UiStyle.ACCENT if selected else Color(1, 1, 1, 0.2), h.color.darkened(0.55))
+		UiStyle.style_button(b, UiStyle.ACCENT if selected else Color(1, 1, 1, 0.2), Color(0.12, 0.12, 0.11) if locked else h.color.darkened(0.55))
+		if locked:
+			b.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
 		b.pressed.connect(_select_hero.bind(id))
 		grid.add_child(b)
 	var hero: Dictionary = Heroes.HEROES.get(Save.data.hero, Heroes.HEROES.leo)
-	_hero_info = _label("%s, %s\nCapacité : %s\nDéfaut : %s" % [hero.name, hero.title, hero.ability, hero.defect], 24, Color(1, 1, 1, 0.8))
+	var info := "%s, %s\nCapacité : %s\nDéfaut : %s" % [hero.name, hero.title, hero.ability, hero.defect]
+	if _locked_info != "":
+		info = _locked_info
+	_hero_info = _label(info, 24, Color(1, 1, 1, 0.8))
 	_hero_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(_hero_info)
 
@@ -105,6 +115,21 @@ func _build() -> void:
 		UiStyle.style_button(b, UiStyle.ACCENT if int(Save.data.zone) == i else Color(1, 1, 1, 0.2))
 		b.pressed.connect(_select_zone.bind(i))
 		zones.add_child(b)
+
+	# Objectifs secrets de la zone choisie : indices, ou titre et récompense une fois réussis.
+	var zone_i := int(Save.data.zone)
+	var secrets := Secrets.zone_objectives(zone_i)
+	if not secrets.is_empty():
+		_content.add_child(_label("Secrets de la zone : %d / %d" % [Secrets.done_count(zone_i), secrets.size()], 28, Color("f2d64b")))
+		for d in secrets:
+			var t: String
+			if Secrets.is_done(d.key):
+				t = "Réussi · %s : %s" % [d.title, Secrets.reward_text(d.reward, d.reward_id, d.reward_amount)]
+			else:
+				t = "? " + str(d.hint)
+			var l := _label(t, 22, Color("5cc26b") if Secrets.is_done(d.key) else Color(1, 1, 1, 0.7))
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_content.add_child(l)
 
 	# Améliorations permanentes
 	_content.add_child(_section("Améliorations (ferraille)"))
@@ -150,6 +175,14 @@ func _section(text: String) -> Label:
 
 
 func _select_hero(id: String) -> void:
+	var lock := Secrets.locking_objective(SecretObjective.Reward.HERO, id)
+	if not lock.is_empty():
+		var z: Dictionary = ZombieTypes.ZONES[int(lock.zone)]
+		_locked_info = "%s est verrouillé.\nTrouve un secret de la zone %d (%s) :\n« %s »" % [
+			Heroes.HEROES[id].name, int(lock.zone) + 1, z.name, lock.hint]
+		_build()
+		return
+	_locked_info = ""
 	Save.data.hero = id
 	Save.save_data()
 	_build()

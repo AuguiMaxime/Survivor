@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="Script" path="res://scripts/ground.gd" id="2_ground"]
+[ext_resource type="Script" path="res://scripts/ui/map_view.gd" id="2_mapview"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="4_hud"]
 [ext_resource type="Script" path="res://scripts/ui/touch_joystick.gd" id="5_joystick"]
@@ -10,10 +10,6 @@
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
-
-[node name="Ground" type="Node2D" parent="."]
-z_index = -10
-script = ExtResource("2_ground")
 
 [node name="World" type="Node2D" parent="."]
 y_sort_enabled = true
@@ -50,3 +46,6 @@ script = ExtResource("6_levelup")
 
 [node name="Overlay" type="CanvasLayer" parent="."]
 script = ExtResource("7_overlay")
+
+[node name="MapView" type="CanvasLayer" parent="."]
+script = ExtResource("2_mapview")

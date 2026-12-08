@@ -35,6 +35,8 @@ var _knockback := Vector2.ZERO
 var _dir := Vector2.RIGHT
 var _dead := false
 var _wobble := randf() * TAU
+var _wall_normal := Vector2.ZERO # contournement des obstacles de la carte
+var _wall_t := 0.0
 
 
 func setup(id: String, hp_mult: float, elite := false) -> void:
@@ -76,20 +78,42 @@ func _physics_process(delta: float) -> void:
 	if dist > RECYCLE_DISTANCE and not is_boss:
 		# Trop loin : on le replace devant le joueur au lieu de le perdre.
 		global_position = player.global_position + to_player.normalized() * 900.0
+		if GameMap.current:
+			global_position = GameMap.current.clamp_point(global_position)
 		return
 	if dist > 0.01:
 		_dir = to_player / dist
 	var move := _dir * speed
 	if behavior == "spitter":
 		move = _spitter_move(dist, delta)
+	if _wall_t > 0.0:
+		move = _around_obstacle(move)
+		_wall_t -= delta
 	velocity = move + _knockback
 	_knockback = _knockback.move_toward(Vector2.ZERO, 900.0 * delta)
 	move_and_slide()
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		if col.get_collider() is StaticBody2D:
+			_wall_normal = col.get_normal()
+			_wall_t = 0.5
+			break
 	_contact_damage(dist, delta)
 	if _flash > 0.0:
 		_flash -= delta
 	_wobble += delta * 6.0
 	queue_redraw()
+
+
+## Bloqué face à un mur : longe-le du côté le plus proche de la direction voulue.
+func _around_obstacle(move: Vector2) -> Vector2:
+	if move.dot(_wall_normal) >= 0.0:
+		return move
+	var tangent := _wall_normal.orthogonal()
+	var side := signf(move.dot(tangent))
+	if side == 0.0:
+		side = 1.0 if get_instance_id() % 2 == 0 else -1.0
+	return tangent * side * move.length()
 
 
 func _contact_damage(dist: float, delta: float) -> void:

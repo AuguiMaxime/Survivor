@@ -13,6 +13,7 @@ On se déplace, les armes tirent seules, on tue des zombies en masse pour gagner
 - **5 types de zombies** : rôdeur, coureur, gonflé (explose), chien zombie (en meute), cracheur (tire de l'acide). Élites à partir de la zone 2.
 - **3 zones** de difficulté croissante : PV ×1, ×1,8 et ×3, avec des zombies plus durs plus tôt.
 - **Compte** : XP de compte à chaque zombie tué (emplacements d'objets passifs, relances, 4e carte) et ferraille pour les améliorations permanentes.
+- **Cartes et objectifs secrets** : chaque zone a sa carte (limites, obstacles) avec 3 objectifs secrets : ramasser des objets cachés, rester dans une zone, ou y tuer des zombies. Les indices s'affichent au camp, en entrant dans la zone et sur l'écran **Carte** (bouton en haut à droite, ou touche M), qui montre les zones à trouver. Récompenses : Inès, Sam et Kara, le Molotov et le laser sont verrouillés jusqu'à leur secret ; les autres secrets donnent de la ferraille.
 - Joystick tactile flottant, portrait et paysage à la même échelle, pause automatique en arrière-plan.
 
 Les graphismes sont dessinés en code (formes simples) en attendant les vrais assets.
@@ -25,6 +26,28 @@ Les graphismes sont dessinés en code (formes simples) en attendant les vrais as
 | F2 | Faire apparaître un mini-boss |
 | F3 | Faire apparaître le boss de la zone |
 | F4 | Avancer le temps d'une minute |
+| F5 | Réussir l'objectif secret le plus proche |
+
+## Éditeur de cartes (dans Godot)
+
+Les cartes sont les scènes de `maps/` (`banlieue.tscn`, `autoroute.tscn`, `hopital.tscn`), liées aux zones par la clé `map` dans `scripts/data/zombie_types.gd`. On les ouvre et on les modifie comme n'importe quelle scène : tout est dessiné dans la vue 2D (limites, départ du joueur, obstacles, zones des secrets avec leur titre, type et récompense, objets à ramasser reliés à leur zone).
+
+Le panneau **Cartes** (à droite, extension `addons/editeur_cartes`, activée dans le projet) sert de raccourci :
+
+- **Ouvrir** une carte, ou **Nouvelle carte…** (crée la scène avec ses dossiers `Obstacles` et `Objectifs`).
+- **+ Objectif secret**, **+ Objet à ramasser** (dans l'objectif sélectionné), **+ Obstacle** : l'élément apparaît au centre de la vue, on le déplace à la souris.
+- **Vérifier la carte** : identifiants en double, indice manquant, objet hors de la carte, récompense inconnue…
+
+Réglages dans l'inspecteur :
+
+| Élément | Réglages |
+|---|---|
+| `GameMap` (racine) | nom, taille, départ du joueur, couleurs du sol |
+| `MapObstacle` | taille, style (bâtiment, voiture, mur, caisses), couleur ; se tourne avec l'outil rotation |
+| `SecretObjective` | identifiant (ne plus le changer une fois publié : il sert à la sauvegarde), titre révélé, indice, type (ramasser / rester / tuer), rayon, cible (secondes ou zombies), récompense (héros, attaque ou ferraille), zone visible ou non sur la carte |
+| `SecretItem` | nom de l'objet, couleur ; peut être n'importe où sur la carte |
+
+Un héros ou une attaque donné en récompense est automatiquement verrouillé tant que son secret n'est pas réussi : pour verrouiller Bruno, il suffit de créer un secret qui le donne. Les objets ramassés et les secrets réussis sont gardés dans la sauvegarde.
 
 ## Lancer le jeu
 
@@ -43,7 +66,13 @@ godot --headless --fixed-fps 60 --script res://tests/smoke_test.gd -- 120 leo 0
 godot --headless --fixed-fps 60 --script res://tests/smoke_test.gd -- 90 kara 1 boss ultimes
 ```
 
-Capture d'écran après 60 secondes (ajouter `levelup` pour afficher l'écran de choix) :
+Cartes et secrets (vérifie les 3 cartes et réussit les 3 secrets de la Banlieue) :
+
+```
+godot --headless --fixed-fps 60 --script res://tests/secrets_test.gd
+```
+
+Capture d'écran après 60 secondes (ajouter `levelup` pour afficher l'écran de choix, `carte` pour l'écran Carte, `secret` pour se placer dans une zone secrète) :
 
 ```
 godot --resolution 720x1280 --fixed-fps 60 --script res://tests/screenshot.gd -- 60 capture.png
@@ -54,11 +83,14 @@ godot --resolution 720x1280 --fixed-fps 60 --script res://tests/screenshot.gd --
 | Dossier | Contenu |
 |---|---|
 | `scenes/` | Scènes : camp (`camp.tscn`), partie (`main.tscn`), joueur, zombie, boss, projectile, éclat |
-| `scripts/` | Logique du jeu : partie, joueur, zombies, sol |
+| `maps/` | Cartes des zones (à modifier dans l'éditeur Godot) |
+| `addons/editeur_cartes/` | Panneau « Cartes » de l'éditeur |
+| `scripts/` | Logique du jeu : partie, joueur, zombies |
+| `scripts/maps/` | Carte, obstacles, objectifs secrets et objets à ramasser (scripts `@tool`) |
 | `scripts/weapons/` | Armes (une classe par arme, base commune `weapon.gd`) |
 | `scripts/data/` | Données à équilibrer : héros, zombies, zones, boss, attaques et bonus |
-| `scripts/core/` | Sauvegarde et progression du compte (`Save`) |
-| `scripts/ui/` | Interface : camp, HUD, joystick, écran de niveau et de coffre, menus |
+| `scripts/core/` | Sauvegarde et progression du compte (`Save`), secrets réussis et déblocages (`Secrets`) |
+| `scripts/ui/` | Interface : camp, HUD, joystick, écran de niveau et de coffre, écran Carte, menus |
 | `tests/` | Test de fumée et captures d'écran |
 
 Pour équilibrer, commencer par `scripts/data/zombie_types.gd`, `scripts/data/heroes.gd`, `scripts/data/upgrades.gd`, `scripts/core/save.gd` et les fonctions `_stats()` des armes.
