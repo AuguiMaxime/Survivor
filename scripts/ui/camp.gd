@@ -2,12 +2,15 @@ extends Control
 ## Le camp, entre deux parties : niveau de compte, ferraille, améliorations permanentes,
 ## choix du héros et de la zone (avec les indices des objectifs secrets), puis « Partir ».
 ## Les héros débloqués par un secret restent verrouillés tant que le secret n'est pas trouvé.
+## Le bouton « Artéfacts » ouvre l'écran où l'on équipe jusqu'à 3 artéfacts débloqués par des missions.
 
 const RUN_SCENE := "res://scenes/main.tscn"
 
 var _content: VBoxContainer
 var _hero_info: Label
 var _locked_info := ""
+var _view := "camp" # ou "artifacts"
+var _artifact_info := ""
 
 
 func _ready() -> void:
@@ -46,6 +49,9 @@ func _build() -> void:
 	_content.custom_minimum_size = Vector2(660, 0)
 	_content.add_theme_constant_override("separation", 16)
 	margin.add_child(_content)
+	if _view == "artifacts":
+		_build_artifacts()
+		return
 
 	var title := _label("Dernier Rempart", 56, UiStyle.ACCENT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -65,6 +71,21 @@ func _build() -> void:
 	_content.add_child(bar)
 	_content.add_child(_label("%d / %d XP de compte   ·   %d ferraille" % [int(Save.data.account_xp), Save.xp_needed(lvl), int(Save.data.scrap)], 26, Color(1, 1, 1, 0.75)))
 	_content.add_child(_label("Emplacements d'objets passifs : %d   ·   Relances : %d" % [Save.passive_slots(), Save.rerolls()], 24, Color(1, 1, 1, 0.6)))
+
+	# Artéfacts
+	var eq := Artifacts.equipped()
+	var art := Button.new()
+	var names: Array[String] = []
+	for id in eq:
+		names.append(Artifacts.ARTIFACTS[id].name)
+	art.text = "Artéfacts  %d / %d\n%s" % [eq.size(), Artifacts.MAX_EQUIPPED, ", ".join(names) if not names.is_empty() else "Aucun équipé"]
+	art.custom_minimum_size = Vector2(0, 96)
+	art.add_theme_font_size_override("font_size", 26)
+	art.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	art.focus_mode = Control.FOCUS_NONE
+	UiStyle.style_button(art, Color("b06ae8"), Color("2c2236"))
+	art.pressed.connect(_show_view.bind("artifacts"))
+	_content.add_child(art)
 
 	# Héros
 	_content.add_child(_section("Héros"))
@@ -158,6 +179,106 @@ func _build() -> void:
 	UiStyle.style_button(play, UiStyle.ACCENT, Color("5a3218"))
 	play.pressed.connect(_play)
 	_content.add_child(play)
+
+
+## Écran des artéfacts : 3 emplacements, puis la liste avec l'effet et la mission de chacun.
+func _build_artifacts() -> void:
+	var title := _label("Artéfacts", 56, Color("b06ae8"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_content.add_child(title)
+	var eq := Artifacts.equipped()
+	var sub := _label("Équipés : %d / %d   ·   Débloqués : %d / %d" % [eq.size(), Artifacts.MAX_EQUIPPED,
+		Artifacts.unlocked().size(), Artifacts.ORDER.size()], 26, Color(1, 1, 1, 0.7))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_content.add_child(sub)
+	var help := _label("Les artéfacts se débloquent en réussissant des missions, jamais en boutique. Touche un artéfact pour l'équiper ou le retirer.", 22, Color(1, 1, 1, 0.55))
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_content.add_child(help)
+	if _artifact_info != "":
+		var info := _label(_artifact_info, 24, Color("ff8a7a"))
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_content.add_child(info)
+
+	for id in Artifacts.ORDER:
+		var a: Dictionary = Artifacts.ARTIFACTS[id]
+		var locked := Artifacts.is_locked(id)
+		var equipped: bool = id in eq
+		var b := Button.new()
+		var state := "Verrouillé" if locked else ("Équipé" if equipped else "Disponible")
+		var lines := ["%s   ·   %s" % [a.name, state], str(a.effect)]
+		if locked:
+			var p := Artifacts.progress(id)
+			var mission := "Mission : " + str(a.mission.text)
+			if not a.mission.has("secret"):
+				mission += "  (%s / %s)" % [_num(p[0]), _num(p[1])]
+			lines.append(mission)
+		b.text = "\n".join(lines)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(0, 120)
+		b.add_theme_font_size_override("font_size", 24)
+		b.focus_mode = Control.FOCUS_NONE
+		var c: Color = a.color
+		if locked:
+			UiStyle.style_button(b, Color(1, 1, 1, 0.15), Color(0.12, 0.12, 0.11))
+			b.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
+		else:
+			UiStyle.style_button(b, c if equipped else Color(c, 0.35), c.darkened(0.7) if equipped else Color(0.18, 0.17, 0.15))
+		b.pressed.connect(_toggle_artifact.bind(id))
+		_content.add_child(b)
+
+	if OS.is_debug_build():
+		var dbg := Button.new()
+		var all: bool = Save.data.get("artifacts_unlocked_all", false)
+		dbg.text = "Test : %s tous les artéfacts" % ("reverrouiller" if all else "débloquer")
+		dbg.custom_minimum_size = Vector2(0, 72)
+		dbg.add_theme_font_size_override("font_size", 22)
+		dbg.focus_mode = Control.FOCUS_NONE
+		UiStyle.style_button(dbg, Color(1, 1, 1, 0.25), Color(0.1, 0.1, 0.1))
+		dbg.pressed.connect(_debug_unlock_all)
+		_content.add_child(dbg)
+
+	var back := Button.new()
+	back.text = "Retour au camp"
+	back.custom_minimum_size = Vector2(0, 100)
+	back.add_theme_font_size_override("font_size", 36)
+	back.focus_mode = Control.FOCUS_NONE
+	UiStyle.style_button(back, UiStyle.ACCENT, Color("5a3218"))
+	back.pressed.connect(_show_view.bind("camp"))
+	_content.add_child(back)
+
+
+## 2000000 -> « 2 000 000 »
+func _num(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "\u00A0" + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
+
+
+func _show_view(v: String) -> void:
+	_view = v
+	_artifact_info = ""
+	_build()
+
+
+func _toggle_artifact(id: String) -> void:
+	_artifact_info = ""
+	if Artifacts.is_locked(id):
+		_artifact_info = "%s est verrouillé : %s." % [Artifacts.ARTIFACTS[id].name, Artifacts.ARTIFACTS[id].mission.text]
+	elif not Artifacts.toggle(id):
+		_artifact_info = "Déjà %d artéfacts équipés : retires-en un d'abord." % Artifacts.MAX_EQUIPPED
+	_build()
+
+
+func _debug_unlock_all() -> void:
+	Save.data.artifacts_unlocked_all = not Save.data.get("artifacts_unlocked_all", false)
+	Save.save_data()
+	_build()
 
 
 func _label(text: String, size := 30, color := Color.WHITE) -> Label:

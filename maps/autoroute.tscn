@@ -226,3 +226,20 @@ radius = 450.0
 target = 200
 reward = 2
 reward_amount = 400
+
+[node name="Fourgon" type="Node2D" parent="Objectifs" unique_id=874120563]
+position = Vector2(-200, -1450)
+script = ExtResource("3_wxfio")
+objective_id = "fourgon"
+title = "Le fourgon de police"
+hint = "Un fourgon de police s'est couché au nord de l'autoroute. Il reste peut-être de l'équipement dedans."
+radius = 200.0
+target = 0
+reward = 3
+reward_id = "bouclier"
+reward_amount = 0
+
+[node name="Objet1" type="Node2D" parent="Objectifs/Fourgon" unique_id=1590347712]
+script = ExtResource("4_kvogu")
+item_name = "Bouclier anti-émeute"
+color = Color(0.6039216, 0.654902, 0.72156864, 1)

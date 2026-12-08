@@ -14,6 +14,7 @@ var _boss_box: VBoxContainer
 var _boss_name: Label
 var _boss_bar: ProgressBar
 var _banner: Label
+var _artifacts_label: Label
 var _banner_t := 0.0
 
 
@@ -87,6 +88,13 @@ func _ready() -> void:
 	pause.pressed.connect(func() -> void: pause_pressed.emit())
 	right.add_child(pause)
 
+	# Artéfacts équipés : temps avant le prochain déclenchement
+	_artifacts_label = _make_label("")
+	_artifacts_label.add_theme_font_size_override("font_size", 22)
+	_artifacts_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.8))
+	_artifacts_label.visible = false
+	v.add_child(_artifacts_label)
+
 	# Barre de vie du boss
 	_boss_box = VBoxContainer.new()
 	_boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -157,6 +165,24 @@ func set_boss(boss: Boss) -> void:
 	_boss_name.text = boss.boss_name
 	_boss_bar.max_value = boss.max_hp
 	_boss_bar.value = maxf(boss.hp, 0.0)
+
+
+func set_artifacts(fx: ArtifactEffects) -> void:
+	if fx == null or fx.equipped.is_empty():
+		return
+	var parts: Array[String] = []
+	for id in fx.equipped:
+		var a: Dictionary = Artifacts.ARTIFACTS[id]
+		var txt := str(a.name).get_slice(" ", 0)
+		if id == "adrenaline" and fx.adrenaline_left > 0.0:
+			txt += " ACTIF"
+		elif id == "bouclier" and fx.shield_ready:
+			txt += " prêt"
+		elif float(a.get("period", 0.0)) > 0.0:
+			txt += " %ds" % ceili(fx.time_left(id))
+		parts.append(txt)
+	_artifacts_label.text = "   ".join(parts)
+	_artifacts_label.visible = true
 
 
 func show_banner(text: String, duration := 2.5) -> void:

@@ -6,14 +6,14 @@ extends Node2D
 ##   Ramasser des objets : ramasser tous les SecretItem enfants (gardés d'une partie à l'autre).
 ##   Rester dans la zone : y passer « cible » secondes au total pendant une partie.
 ##   Tuer dans la zone   : y tuer « cible » zombies pendant une partie.
-## Récompense : un héros ou une attaque débloqués (verrouillés tant que l'objectif n'est pas fait),
-## ou de la ferraille.
+## Récompense : un héros, une attaque ou un artéfact débloqués (verrouillés tant que l'objectif
+## n'est pas fait), ou de la ferraille.
 
 signal message(text: String)
 signal completed(objective: SecretObjective, reward_text: String)
 
 enum Kind { COLLECT, STAY, KILL }
-enum Reward { HERO, WEAPON, SCRAP }
+enum Reward { HERO, WEAPON, SCRAP, ARTIFACT }
 
 const KIND_NAMES := ["Ramasser des objets", "Rester dans la zone", "Tuer dans la zone"]
 const KIND_COLORS := [Color("f2d64b"), Color("4aa3e8"), Color("e8604a")]
@@ -45,12 +45,13 @@ const KIND_COLORS := [Color("f2d64b"), Color("4aa3e8"), Color("e8604a")]
 	set(v):
 		target = maxi(v, 0)
 		queue_redraw()
-@export_enum("Héros", "Attaque", "Ferraille") var reward := 0:
+@export_enum("Héros", "Attaque", "Ferraille", "Artéfact") var reward := 0:
 	set(v):
 		reward = v
 		notify_property_list_changed()
 		queue_redraw()
-## Héros (leo, bruno, kara, ines, nadia, sam) ou attaque (pistol, laser, molotov...) débloqué.
+## Héros (leo, bruno, kara, ines, nadia, sam), attaque (pistol, laser, molotov...)
+## ou artéfact (voir scripts/data/artifacts.gd) débloqué.
 @export var reward_id := "":
 	set(v):
 		reward_id = v
@@ -81,7 +82,8 @@ func _validate_property(p: Dictionary) -> void:
 				p.usage &= ~PROPERTY_USAGE_EDITOR
 			else:
 				p.hint = PROPERTY_HINT_ENUM_SUGGESTION
-				p.hint_string = ",".join(Heroes.ORDER if reward == Reward.HERO else Upgrades.WEAPONS.keys())
+				var ids: Array = Heroes.ORDER if reward == Reward.HERO else (Artifacts.ORDER if reward == Reward.ARTIFACT else Upgrades.WEAPONS.keys())
+				p.hint_string = ",".join(ids)
 		"reward_amount":
 			if reward != Reward.SCRAP:
 				p.usage &= ~PROPERTY_USAGE_EDITOR
@@ -120,6 +122,11 @@ func reward_error() -> String:
 		Reward.WEAPON:
 			if not Upgrades.WEAPONS.has(reward_id):
 				return "attaque « %s » inconnue (%s)." % [reward_id, ", ".join(Upgrades.WEAPONS.keys())]
+		Reward.ARTIFACT:
+			if not Artifacts.ARTIFACTS.has(reward_id):
+				return "artéfact « %s » inconnu (%s)." % [reward_id, ", ".join(Artifacts.ORDER)]
+			if not Artifacts.ARTIFACTS[reward_id].mission.has("secret"):
+				return "l'artéfact « %s » se débloque déjà par une autre mission." % reward_id
 		Reward.SCRAP:
 			if reward_amount <= 0:
 				return "la ferraille doit être > 0."
