@@ -248,16 +248,16 @@ func _on_pickup_area_entered(area: Area2D) -> void:
 func _draw() -> void:
 	var body_color := Color("d9b38c") if _hurt_flash <= 0.0 else Color(1, 0.35, 0.3)
 	# Ombre
-	draw_circle(Vector2(0, 6), 18.0, Color(0, 0, 0, 0.25))
+	AtlasArt.disc(self, Vector2(0, 6), 18.0, Color(0, 0, 0, 0.25))
 	# Sac à dos
-	draw_circle(-facing * 10.0, 11.0, Color("4d5b3a"))
+	AtlasArt.disc(self, -facing * 10.0, 11.0, Color("4d5b3a"))
 	# Corps et contour clair (lisibilité dans la horde)
-	draw_circle(Vector2.ZERO, 17.0, color)
+	AtlasArt.disc(self, Vector2.ZERO, 17.0, color)
 	draw_circle(Vector2.ZERO, 17.0, Color("f4efe2"), false, 3.0)
 	if cooldown_mult < 1.0:
 		draw_arc(Vector2.ZERO, 24.0, 0.0, TAU, 32, Color("ffd166"), 3.0)
 	# Tête
-	draw_circle(facing * 4.0, 9.0, body_color)
+	AtlasArt.disc(self, facing * 4.0, 9.0, body_color)
 	# Arme tenue
 	draw_line(facing * 10.0 + facing.orthogonal() * 7.0, facing * 28.0 + facing.orthogonal() * 7.0, Color("2b2a24"), 5.0)
 	# Barre de vie sous le personnage

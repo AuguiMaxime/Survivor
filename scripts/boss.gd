@@ -220,7 +220,7 @@ func _draw() -> void:
 	if _enraged and _flash <= 0.0:
 		c = c.lerp(Color("c0392b"), 0.35 + 0.15 * sin(_wobble * 3.0))
 	var side := _dir.orthogonal()
-	draw_circle(Vector2(0, 8), radius, Color(0, 0, 0, 0.3))
+	AtlasArt.disc(self, Vector2(0, 8), radius, Color(0, 0, 0, 0.3))
 	var arm := radius * 1.1
 	draw_line(side * radius * 0.7, side * radius * 0.7 + _dir * arm, c.darkened(0.3), 12.0)
 	draw_line(-side * radius * 0.7, -side * radius * 0.7 + _dir * arm, c.darkened(0.3), 12.0)
@@ -228,10 +228,10 @@ func _draw() -> void:
 		# Hachoir
 		var h := side * radius * 0.7 + _dir * arm
 		draw_line(h, h + side * 26.0, Color("c8ccd0"), 16.0)
-	draw_circle(Vector2.ZERO, radius, c)
+	AtlasArt.disc(self, Vector2.ZERO, radius, c)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color("2b2a24"), 4.0)
 	if boss_id == "cracheuse":
-		draw_circle(_dir * radius * 0.6, radius * 0.35, Color("9be07a"))
+		AtlasArt.disc(self, _dir * radius * 0.6, radius * 0.35, Color("9be07a"))
 	var eye := _dir * radius * 0.45
-	draw_circle(eye + side * radius * 0.3, 5.0, Color("ff5b4a"))
-	draw_circle(eye - side * radius * 0.3, 5.0, Color("ff5b4a"))
+	AtlasArt.disc(self, eye + side * radius * 0.3, 5.0, Color("ff5b4a"))
+	AtlasArt.disc(self, eye - side * radius * 0.3, 5.0, Color("ff5b4a"))

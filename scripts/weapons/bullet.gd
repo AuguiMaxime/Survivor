@@ -37,4 +37,4 @@ func _on_body_entered(body: Node2D) -> void:
 
 func _draw() -> void:
 	draw_line(Vector2(-10, 0), Vector2(4, 0), Color(color, 0.5), 4.0)
-	draw_circle(Vector2(4, 0), 4.0, color)
+	AtlasArt.disc(self, Vector2(4, 0), 4.0, color)

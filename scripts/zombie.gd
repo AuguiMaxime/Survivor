@@ -27,6 +27,8 @@ var color := Color.GREEN
 var is_elite := false
 var is_boss := false
 var last_hit_by := ""
+## Poussée pour ne pas se chevaucher, calculée par Main.update_separation().
+var separation := Vector2.ZERO
 
 var _attack_cd := 0.0
 var _spit_cd := randf_range(1.0, SPIT_COOLDOWN)
@@ -37,6 +39,30 @@ var _dead := false
 var _wobble := randf() * TAU
 var _wall_normal := Vector2.ZERO # contournement des obstacles de la carte
 var _wall_t := 0.0
+## Corps = sprite généré une fois par type (AtlasArt), simplement tourné vers le joueur :
+## redessiner 400 zombies en formes géométriques à chaque image coûtait plus de la moitié
+## du temps CPU d'une partie, et beaucoup de travail au GPU d'un téléphone.
+var _body: Sprite2D
+
+const FLASH_MODULATE := Color(2.4, 2.4, 2.4)
+
+
+func _ready() -> void:
+	if is_boss:
+		return
+	_body = Sprite2D.new()
+	_body.name = "Corps"
+	_body.texture = AtlasArt.atlas_texture()
+	_body.region_enabled = true
+	_body.region_rect = AtlasArt.body_region(type_id, is_elite)
+	_body.scale = Vector2.ONE / AtlasArt.SCALE
+	add_child(_body)
+	_body.rotation = _dir.angle()
+	queue_redraw()
+
+
+func is_dead() -> bool:
+	return _dead
 
 
 func setup(id: String, hp_mult: float, elite := false) -> void:
@@ -54,12 +80,12 @@ func setup(id: String, hp_mult: float, elite := false) -> void:
 	if elite:
 		is_elite = true
 		max_hp *= 3.0
-		radius *= 1.4
+		radius = AtlasArt.elite_radius(radius)
 		damage *= 1.5
 		xp_value = 25
 		account_xp = 10
 		scrap = 10
-		color = color.lerp(Color("c0392b"), 0.35)
+		color = AtlasArt.elite_color(color)
 	hp = max_hp
 	_set_shape(radius)
 
@@ -89,7 +115,7 @@ func _physics_process(delta: float) -> void:
 	if _wall_t > 0.0:
 		move = _around_obstacle(move)
 		_wall_t -= delta
-	velocity = move + _knockback
+	velocity = move + _knockback + separation
 	_knockback = _knockback.move_toward(Vector2.ZERO, 900.0 * delta)
 	move_and_slide()
 	for i in get_slide_collision_count():
@@ -101,8 +127,14 @@ func _physics_process(delta: float) -> void:
 	_contact_damage(dist, delta)
 	if _flash > 0.0:
 		_flash -= delta
+		if _flash <= 0.0 and _body:
+			_body.modulate = Color.WHITE
 	_wobble += delta * 6.0
-	queue_redraw()
+	if _body:
+		# Seule la transformation change à chaque image (tourner + se dandiner) : aucun redessin.
+		_body.rotation = _dir.angle()
+		var k := sin(_wobble) * 0.05
+		_body.scale = Vector2(1.0 + k, 1.0 - k) / AtlasArt.SCALE
 
 
 ## Bloqué face à un mur : longe-le du côté le plus proche de la direction voulue.
@@ -144,6 +176,8 @@ func take_damage(amount: float, knock_dir := Vector2.ZERO, knock_force := 0.0) -
 	if _dead:
 		return
 	hp -= amount
+	if _body:
+		_body.modulate = FLASH_MODULATE
 	_flash = 0.08
 	if knock_force > 0.0:
 		_knockback += knock_dir * knock_force * (0.3 if is_boss or is_elite else 1.0)
@@ -172,32 +206,10 @@ func _spawn_explosion_fx() -> void:
 	projectiles_root.add_child.call_deferred(fx)
 
 
+## Ombre portée (fixe, dessinée une fois).
 func _draw() -> void:
-	var c := Color.WHITE if _flash > 0.0 else color
-	var side := _dir.orthogonal()
-	var sway := sin(_wobble) * 3.0
-	draw_circle(Vector2(0, 5), radius, Color(0, 0, 0, 0.25))
-	if type_id == "chien":
-		# Silhouette allongée de chien
-		draw_line(-_dir * radius * 1.2, _dir * radius * 1.2, c, radius * 1.3)
-		draw_circle(_dir * radius * 1.3, radius * 0.7, c)
-		draw_circle(_dir * radius * 1.6 + side * 4.0, 2.0, Color("f2d64b"))
-		draw_circle(_dir * radius * 1.6 - side * 4.0, 2.0, Color("f2d64b"))
+	if is_boss:
 		return
-	var arm := radius * 1.25
-	draw_line(side * radius * 0.6, side * radius * 0.6 + _dir * (arm + sway), c.darkened(0.25), 5.0)
-	draw_line(-side * radius * 0.6, -side * radius * 0.6 + _dir * (arm - sway), c.darkened(0.25), 5.0)
-	draw_circle(Vector2.ZERO, radius, c)
-	if is_elite:
-		draw_arc(Vector2.ZERO, radius + 3.0, 0.0, TAU, 32, Color("e0403a"), 3.0)
-	else:
-		draw_circle(Vector2.ZERO, radius, c.darkened(0.45), false, 2.5)
-	if behavior == "exploder":
-		# Pustules
-		draw_circle(side * radius * 0.4, radius * 0.25, Color("c7d36b"))
-		draw_circle(-side * radius * 0.3 - _dir * 5.0, radius * 0.2, Color("c7d36b"))
-	if behavior == "spitter":
-		draw_circle(_dir * radius * 0.7, radius * 0.3, Color("9be07a"))
-	var eye := _dir * radius * 0.45
-	draw_circle(eye + side * radius * 0.3, 2.5, Color("f2d64b"))
-	draw_circle(eye - side * radius * 0.3, 2.5, Color("f2d64b"))
+	var r := radius * (1.7 if type_id == "chien" else 1.15)
+	draw_texture_rect_region(AtlasArt.atlas_texture(), Rect2(Vector2(-r, -r * 0.8 + 6.0), Vector2(r * 2.0, r * 1.6)),
+		AtlasArt.shadow_region())

@@ -32,7 +32,7 @@ func _draw() -> void:
 	if collected:
 		return
 	if Engine.is_editor_hint():
-		draw_circle(Vector2.ZERO, 26.0, color)
+		AtlasArt.disc(self, Vector2.ZERO, 26.0, color)
 		draw_circle(Vector2.ZERO, 26.0, Color.BLACK, false, 4.0)
 		draw_string(ThemeDB.fallback_font, Vector2(-60, -40), item_name, HORIZONTAL_ALIGNMENT_CENTER, 120, 28, color)
 		var parent := get_parent() as Node2D
@@ -41,7 +41,7 @@ func _draw() -> void:
 		return
 	# En jeu : petit objet qui scintille, posé au sol.
 	var bob := sin(_t * 3.0) * 3.0
-	draw_circle(Vector2(0, 8), 13.0, Color(0, 0, 0, 0.3))
+	AtlasArt.disc(self, Vector2(0, 8), 13.0, Color(0, 0, 0, 0.3))
 	draw_rect(Rect2(Vector2(-11, -11 + bob), Vector2(22, 22)), color.darkened(0.2))
 	draw_rect(Rect2(Vector2(-11, -11 + bob), Vector2(22, 22)), Color.BLACK, false, 2.0)
 	var glow := 0.5 + 0.5 * sin(_t * 5.0)

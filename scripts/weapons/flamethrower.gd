@@ -79,4 +79,4 @@ func _draw() -> void:
 	for p in _particles:
 		var k: float = p.life / 0.38
 		var c := Color(1.0, 0.85, 0.3).lerp(Color(0.9, 0.25, 0.05), 1.0 - k)
-		draw_circle(p.p, 6.0 + (1.0 - k) * 14.0, Color(c, 0.55 * k + 0.1))
+		AtlasArt.disc(self, p.p, 6.0 + (1.0 - k) * 14.0, Color(c, 0.55 * k + 0.1))

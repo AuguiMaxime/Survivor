@@ -22,6 +22,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, radius + 3.0, Color(0.9, 0.15, 0.15, 0.35))
-	draw_circle(Vector2.ZERO, radius, Color("e0403a"))
-	draw_circle(Vector2(-2, -2), radius * 0.35, Color("ffb0a8"))
+	AtlasArt.disc(self, Vector2.ZERO, radius + 3.0, Color(0.9, 0.15, 0.15, 0.35))
+	AtlasArt.disc(self, Vector2.ZERO, radius, Color("e0403a"))
+	AtlasArt.disc(self, Vector2(-2, -2), radius * 0.35, Color("ffb0a8"))

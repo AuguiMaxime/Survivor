@@ -23,6 +23,11 @@ const GEM_MERGE_COUNT := 6
 const GEM_HARD_CAP := 250
 const GEM_MERGE_EVERY := 0.5
 
+## Écartement des zombies : ils ne se bousculent plus par le moteur physique (trop cher à 400),
+## on les écarte nous-mêmes une image sur deux (grille de cases de SEP_CELL px, voir update_separation).
+const SEP_CELL := 34.0
+const SEP_PUSH := 45.0
+
 ## Test automatique : le joueur se déplace seul et prend toujours la première carte.
 @export var autoplay := false
 ## Remplace le héros et la zone de la sauvegarde (tests).
@@ -47,6 +52,8 @@ var _pending_levels := 0
 var _pending_chests := 0
 var _boss: Boss
 var _merge_t := 0.0
+var _sep_frame := 0
+var _hud_t := 0.0
 var _artifacts_before: Array[String] = []
 var map: GameMap
 
@@ -68,6 +75,7 @@ func _ready() -> void:
 	zone_index = clampi(zone_override if zone_override >= 0 else int(Save.data.zone), 0, ZombieTypes.ZONES.size() - 1)
 	zone = ZombieTypes.ZONES[zone_index]
 	_load_map()
+	_prewarm_zombie_art()
 	var hero := hero_override if hero_override != "" else str(Save.data.hero)
 	if not Heroes.HEROES.has(hero) or (hero_override == "" and Secrets.is_hero_locked(hero)):
 		hero = "leo"
@@ -85,6 +93,14 @@ func _ready() -> void:
 	hud.map_pressed.connect(open_map)
 	map_view.closed.connect(_resume)
 	hud.show_banner("Zone %d : %s" % [zone_index + 1, zone.name])
+
+
+## Prépare les sprites des zombies avant le début (évite un à-coup au premier zombie).
+func _prewarm_zombie_art() -> void:
+	var t := Time.get_ticks_msec()
+	AtlasArt.ensure_atlas()
+	if OS.is_debug_build():
+		print("Atlas des sprites : %d ms" % (Time.get_ticks_msec() - t))
 
 
 ## Charge la carte de la zone sous le monde, place le joueur au départ et branche les secrets.
@@ -131,16 +147,49 @@ func _physics_process(delta: float) -> void:
 	hud.set_boss(_boss if is_instance_valid(_boss) else null)
 	_update_spawning(delta)
 	_update_bosses()
+	_sep_frame += 1
+	if _sep_frame % 2 == 0:
+		update_separation()
 	_merge_t += delta
 	if _merge_t >= GEM_MERGE_EVERY:
 		_merge_t = 0.0
 		merge_gems()
-	hud.set_artifacts(player.artifacts)
+	_hud_t -= delta
+	if _hud_t <= 0.0:
+		_hud_t = 0.2 # le texte des artéfacts n'a pas besoin d'être refait 60 fois par seconde
+		hud.set_artifacts(player.artifacts)
 
 
 func _on_artifact_triggered(id: String) -> void:
 	if id in ["aimant", "onde"]:
 		hud.show_banner(Artifacts.ARTIFACTS[id].name + " !", 1.5)
+
+
+# --- Écartement des zombies ---------------------------------------------
+
+## Version O(n) : chaque zombie est poussé loin du centre des zombies de sa case.
+## Beaucoup moins cher que les collisions zombie-zombie du moteur, et la horde reste lisible.
+func update_separation() -> void:
+	var sums := {}
+	var list := zombies_root.get_children()
+	for n in list:
+		var z := n as Zombie
+		if z.is_boss:
+			continue
+		var k := Vector2i((z.global_position / SEP_CELL).floor())
+		sums[k] = sums.get(k, Vector3.ZERO) + Vector3(z.global_position.x, z.global_position.y, 1.0)
+	for n in list:
+		var z := n as Zombie
+		if z.is_boss:
+			continue
+		var acc: Vector3 = sums[Vector2i((z.global_position / SEP_CELL).floor())]
+		if acc.z < 1.5:
+			z.separation = Vector2.ZERO
+			continue
+		var d := z.global_position - Vector2(acc.x, acc.y) / acc.z
+		if d.length_squared() < 1.0:
+			d = Vector2.RIGHT.rotated(float(z.get_instance_id() % 628) * 0.01)
+		z.separation = d.normalized() * minf(acc.z - 1.0, 4.0) * SEP_PUSH
 
 
 # --- Fusion des éclats d'XP ----------------------------------------------

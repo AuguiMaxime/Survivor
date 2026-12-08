@@ -47,8 +47,8 @@ func _draw() -> void:
 	var edge := Color(1.0, 0.2, 0.2, 0.8)
 	match shape:
 		"circle":
-			draw_circle(Vector2.ZERO, radius, fill)
-			draw_circle(Vector2.ZERO, radius * k, Color(1, 0.2, 0.2, 0.25))
+			AtlasArt.disc(self, Vector2.ZERO, radius, fill)
+			AtlasArt.disc(self, Vector2.ZERO, radius * k, Color(1, 0.2, 0.2, 0.25))
 			draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, edge, 3.0)
 		"rect":
 			var side := direction.orthogonal() * width / 2.0

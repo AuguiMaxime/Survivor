@@ -10,7 +10,6 @@ const TIERS := [[100, Color("b06ae8")], [25, Color("e04b4b")], [5, Color("5cc26b
 var value := 1
 var _target: Player
 var _speed := 0.0
-var _t := randf() * TAU
 
 
 func set_value(v: int) -> void:
@@ -18,8 +17,14 @@ func set_value(v: int) -> void:
 	queue_redraw()
 
 
+func _ready() -> void:
+	# Un éclat posé au sol ne fait rien : on ne le met à jour qu'une fois attiré par le joueur.
+	set_physics_process(_target != null)
+
+
 func attract(player: Player) -> void:
 	_target = player
+	set_physics_process(true)
 
 
 func is_attracted() -> bool:
@@ -27,7 +32,6 @@ func is_attracted() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	_t += delta * 4.0
 	if _target == null:
 		return
 	_speed = minf(_speed + 1800.0 * delta, 1400.0)
@@ -52,11 +56,14 @@ static func size_for(v: int) -> float:
 	return minf(7.0 + 3.0 * log(float(v)) / log(5.0) * 1.2, 22.0)
 
 
+## Dessiné depuis l'atlas partagé : tous les éclats s'affichent en un seul appel de dessin.
 func _draw() -> void:
-	var c := color_for(value)
-	var s := size_for(value)
-	var pts := PackedVector2Array([Vector2(0, -s), Vector2(s * 0.7, 0), Vector2(0, s), Vector2(-s * 0.7, 0)])
-	if value >= 100:
-		draw_circle(Vector2.ZERO, s * 1.1, Color(c, 0.25))
-	draw_colored_polygon(pts, c)
-	draw_polyline(pts + PackedVector2Array([pts[0]]), c.lightened(0.5), 1.5)
+	var tier := TIERS.size() - 1
+	for i in TIERS.size():
+		if value >= int(TIERS[i][0]):
+			tier = i
+			break
+	var region := AtlasArt.gem_region(tier)
+	var k := size_for(value) / AtlasArt.GEM_SIZE
+	var size := region.size / AtlasArt.SCALE * k
+	draw_texture_rect_region(AtlasArt.atlas_texture(), Rect2(-size / 2.0, size), region)

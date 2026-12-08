@@ -53,5 +53,5 @@ func _draw() -> void:
 		return
 	var k := 1.0 - _wave_t / WAVE_TIME
 	var c := Color("e07b2a") if not is_ultimate() else Color("ffd166")
-	draw_circle(Vector2.ZERO, _wave_radius * k, Color(c, 0.12 * (1.0 - k)))
+	AtlasArt.disc(self, Vector2.ZERO, _wave_radius * k, Color(c, 0.12 * (1.0 - k)))
 	draw_arc(Vector2.ZERO, _wave_radius * k, 0.0, TAU, 48, Color(c, 0.9 * (1.0 - k)), 6.0)

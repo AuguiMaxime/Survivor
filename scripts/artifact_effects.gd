@@ -66,8 +66,7 @@ func trigger(id: String) -> void:
 			adrenaline_left = float(a.duration)
 		"onde":
 			var r := float(a.radius)
-			for z in get_tree().get_nodes_in_group("zombies"):
-				var zz := z as Zombie
+			for zz in Horde.in_radius(self, player.global_position, r):
 				var d := zz.global_position - player.global_position
 				if d.length() < r:
 					zz.last_hit_by = "onde"

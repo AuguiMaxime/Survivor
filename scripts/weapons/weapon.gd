@@ -59,22 +59,10 @@ func zombies() -> Array[Node]:
 	return get_tree().get_nodes_in_group("zombies")
 
 
+## Recherches déléguées au moteur physique (voir scripts/core/horde.gd) : bien plus rapide sur mobile.
 func nearest_zombie(from: Vector2, max_range: float) -> Zombie:
-	var best: Zombie = null
-	var best_d := max_range * max_range
-	for z in zombies():
-		var d := from.distance_squared_to((z as Node2D).global_position)
-		if d < best_d:
-			best_d = d
-			best = z
-	return best
+	return Horde.nearest(self, from, max_range)
 
 
 func zombies_in_radius(center: Vector2, radius: float) -> Array[Zombie]:
-	var result: Array[Zombie] = []
-	for z in zombies():
-		var zz := z as Zombie
-		var r := radius + zz.radius
-		if center.distance_squared_to(zz.global_position) <= r * r:
-			result.append(zz)
-	return result
+	return Horde.in_radius(self, center, radius)

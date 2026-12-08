@@ -45,10 +45,16 @@ const WALL_THICKNESS := 400.0
 var player: Node2D
 
 
+## Le sol est découpé en blocs de CHUNK_TILES × CHUNK_TILES cases, dessinés une seule fois :
+## le moteur n'affiche que les blocs visibles, sans rien recalculer à chaque image.
+const CHUNK_TILES := 8
+
+
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	_build_walls()
+	_build_ground()
 
 
 func _exit_tree() -> void:
@@ -164,9 +170,27 @@ func _build_walls() -> void:
 
 # --- Dessin du sol ------------------------------------------------------------
 
-func _process(_delta: float) -> void:
-	if not Engine.is_editor_hint():
-		queue_redraw()
+func _build_ground() -> void:
+	var ground := Node2D.new()
+	ground.name = "Sol"
+	add_child(ground)
+	move_child(ground, 0)
+	var b := bounds()
+	var size := TILE * CHUNK_TILES
+	var cx0 := int(floor(b.position.x / size))
+	var cx1 := int(ceil(b.end.x / size))
+	var cy0 := int(floor(b.position.y / size))
+	var cy1 := int(ceil(b.end.y / size))
+	for cx in range(cx0, cx1):
+		for cy in range(cy0, cy1):
+			var chunk := Node2D.new()
+			var origin := Vector2i(cx * CHUNK_TILES, cy * CHUNK_TILES)
+			chunk.draw.connect(_draw_chunk.bind(chunk, origin))
+			ground.add_child(chunk)
+	var fence := Node2D.new()
+	fence.name = "Grillage"
+	fence.draw.connect(func() -> void: _draw_fence(fence, bounds()))
+	add_child(fence)
 
 
 func _draw() -> void:
@@ -174,48 +198,49 @@ func _draw() -> void:
 	if Engine.is_editor_hint():
 		_draw_editor(b)
 		return
-	var cam := get_viewport().get_camera_2d()
-	if cam == null:
-		return
-	var center := cam.get_screen_center_position()
-	var half := get_viewport_rect().size * 0.5 / cam.zoom + Vector2(TILE, TILE)
-	var view := Rect2(center - half, half * 2.0)
-	draw_rect(view, outside_color)
-	var x0 := int(floor(maxf(view.position.x, b.position.x) / TILE))
-	var x1 := int(ceil(minf(view.end.x, b.end.x) / TILE))
-	var y0 := int(floor(maxf(view.position.y, b.position.y) / TILE))
-	var y1 := int(ceil(minf(view.end.y, b.end.y) / TILE))
-	for x in range(x0, x1):
-		for y in range(y0, y1):
+	# Hors de la carte : un grand fond uni (dessiné une fois).
+	draw_rect(b.grow(4000.0), outside_color)
+
+
+func _draw_chunk(c: Node2D, origin: Vector2i) -> void:
+	var b := bounds()
+	for x in range(origin.x, origin.x + CHUNK_TILES):
+		for y in range(origin.y, origin.y + CHUNK_TILES):
 			var h := _hash(x, y)
 			var pos := Vector2(x, y) * TILE
-			draw_rect(Rect2(pos, Vector2(TILE, TILE)).intersection(b), ground_colors[h % ground_colors.size()])
+			var tile := Rect2(pos, Vector2(TILE, TILE)).intersection(b)
+			if tile.size.x <= 0.0 or tile.size.y <= 0.0:
+				continue
+			c.draw_rect(tile, ground_colors[h % ground_colors.size()])
 			if not b.encloses(Rect2(pos, Vector2(TILE, TILE))):
 				continue
 			if h % 7 == 0:
 				var a := pos + Vector2(20 + h % 60, 20 + (h / 7) % 60)
-				draw_polyline(PackedVector2Array([a, a + Vector2(18, 10), a + Vector2(30, 4), a + Vector2(46, 16)]), Color(0, 0, 0, 0.35), 2.0)
+				# Fissure : traits fins (regroupés par le moteur, contrairement aux traits épais).
+				var crack := Color(0, 0, 0, 0.45)
+				c.draw_line(a, a + Vector2(18, 10), crack)
+				c.draw_line(a + Vector2(18, 10), a + Vector2(30, 4), crack)
+				c.draw_line(a + Vector2(30, 4), a + Vector2(46, 16), crack)
 			elif h % 11 == 0:
-				draw_circle(pos + Vector2(64, 64), 10.0 + h % 18, stain_color)
+				AtlasArt.disc(c, pos + Vector2(64, 64), 10.0 + h % 18, stain_color)
 			elif h % 13 == 0:
-				draw_rect(Rect2(pos + Vector2(30 + h % 50, 40 + h % 40), Vector2(14, 8)), Color(0.25, 0.25, 0.22))
-	_draw_fence(b)
+				c.draw_rect(Rect2(pos + Vector2(30 + h % 50, 40 + h % 40), Vector2(14, 8)), Color(0.25, 0.25, 0.22))
 
 
 ## Grillage autour de la carte.
-func _draw_fence(b: Rect2) -> void:
-	draw_rect(b, Color("8a8577"), false, 6.0)
-	draw_rect(b.grow(10), Color(0, 0, 0, 0.4), false, 4.0)
+func _draw_fence(c: Node2D, b: Rect2) -> void:
+	AtlasArt.frame(c, b, Color("8a8577"), 6.0)
+	AtlasArt.frame(c, b.grow(10), Color(0, 0, 0, 0.4), 4.0)
 	var step := 160.0
 	var x := b.position.x
 	while x <= b.end.x:
-		draw_circle(Vector2(x, b.position.y), 7.0, Color("5e5a50"))
-		draw_circle(Vector2(x, b.end.y), 7.0, Color("5e5a50"))
+		AtlasArt.disc(c, Vector2(x, b.position.y), 7.0, Color("5e5a50"))
+		AtlasArt.disc(c, Vector2(x, b.end.y), 7.0, Color("5e5a50"))
 		x += step
 	var y := b.position.y
 	while y <= b.end.y:
-		draw_circle(Vector2(b.position.x, y), 7.0, Color("5e5a50"))
-		draw_circle(Vector2(b.end.x, y), 7.0, Color("5e5a50"))
+		AtlasArt.disc(c, Vector2(b.position.x, y), 7.0, Color("5e5a50"))
+		AtlasArt.disc(c, Vector2(b.end.x, y), 7.0, Color("5e5a50"))
 		y += step
 
 

@@ -201,7 +201,7 @@ func _draw() -> void:
 	var c: Color = KIND_COLORS[kind]
 	var font := ThemeDB.fallback_font
 	if Engine.is_editor_hint():
-		draw_circle(Vector2.ZERO, radius, Color(c, 0.15))
+		AtlasArt.disc(self, Vector2.ZERO, radius, Color(c, 0.15))
 		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, c, 6.0)
 		var lines := [title, "[%s] %s" % [objective_id, KIND_NAMES[kind]], Secrets.reward_text(reward, reward_id, reward_amount)]
 		if kind == Kind.COLLECT:
@@ -220,7 +220,7 @@ func _draw() -> void:
 		if i % 2 == 0:
 			var a := TAU * i / segs + _t * 0.15
 			draw_arc(Vector2.ZERO, radius, a, a + TAU / segs, 4, Color(c, 0.45), 4.0)
-	draw_circle(Vector2.ZERO, radius, Color(c, 0.05))
+	AtlasArt.disc(self, Vector2.ZERO, radius, Color(c, 0.05))
 	if _inside and kind != Kind.COLLECT:
 		var ratio := clampf(progress / maxf(target, 1), 0.0, 1.0)
 		draw_arc(Vector2.ZERO, radius - 10.0, -PI / 2, -PI / 2 + TAU * ratio, 64, Color(c, 0.9), 8.0)

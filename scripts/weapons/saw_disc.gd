@@ -50,10 +50,10 @@ func _bounce() -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, radius, Color("b8c0c8"))
+	AtlasArt.disc(self, Vector2.ZERO, radius, Color("b8c0c8"))
 	for i in 8:
 		var a := _spin + TAU * i / 8.0
 		var tip := Vector2.RIGHT.rotated(a) * (radius + 5.0)
 		var side := Vector2.RIGHT.rotated(a + 0.5) * radius
 		draw_colored_polygon(PackedVector2Array([Vector2.RIGHT.rotated(a - 0.2) * radius, tip, side]), Color("dfe5ea"))
-	draw_circle(Vector2.ZERO, radius * 0.35, Color("4a4f55"))
+	AtlasArt.disc(self, Vector2.ZERO, radius * 0.35, Color("4a4f55"))

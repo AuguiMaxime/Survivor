@@ -53,11 +53,8 @@ func fire() -> bool:
 func _damage_line(dir: Vector2, dmg: float, width: float) -> void:
 	var a := player.global_position
 	var b := a + dir * LENGTH
-	for z in zombies():
-		var zz := z as Zombie
-		var closest := Geometry2D.get_closest_point_to_segment(zz.global_position, a, b)
-		if closest.distance_to(zz.global_position) <= width / 2.0 + zz.radius:
-			hit(zz, dmg, dir, 30.0)
+	for zz in Horde.on_segment(self, a, b, width / 2.0):
+		hit(zz, dmg, dir, 30.0)
 
 
 func _physics_process(delta: float) -> void:

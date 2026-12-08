@@ -99,5 +99,5 @@ func _draw() -> void:
 func _draw_wrench(p: Vector2, angle: float) -> void:
 	var d := Vector2.RIGHT.rotated(angle)
 	draw_line(p - d * 18.0, p + d * 18.0, Color("9aa3ab"), 7.0)
-	draw_circle(p + d * 20.0, 8.0, Color("9aa3ab"))
-	draw_circle(p + d * 24.0, 4.0, Color("2b2a24"))
+	AtlasArt.disc(self, p + d * 20.0, 8.0, Color("9aa3ab"))
+	AtlasArt.disc(self, p + d * 24.0, 4.0, Color("2b2a24"))

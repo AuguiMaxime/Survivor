@@ -47,8 +47,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _burn() -> void:
-	for z in get_tree().get_nodes_in_group("zombies"):
-		var zz := z as Zombie
+	for zz in Horde.in_radius(self, global_position, radius):
 		var r := radius + zz.radius * 0.5
 		if global_position.distance_squared_to(zz.global_position) <= r * r:
 			zz.last_hit_by = source
@@ -59,11 +58,11 @@ func _draw() -> void:
 	if not _burning:
 		var k := minf(_t / FLIGHT_TIME, 1.0)
 		var lift := -sin(k * PI) * 60.0
-		draw_circle(Vector2(0, lift), 6.0, Color("7a9a5a"))
-		draw_circle(Vector2(0, lift - 7), 3.0, Color("ff9a3c"))
+		AtlasArt.disc(self, Vector2(0, lift), 6.0, Color("7a9a5a"))
+		AtlasArt.disc(self, Vector2(0, lift - 7), 3.0, Color("ff9a3c"))
 		return
 	var fade := clampf((duration - _t) / 0.5, 0.0, 1.0)
 	var flicker := 0.9 + 0.1 * sin(_t * 18.0)
-	draw_circle(Vector2.ZERO, radius * flicker, Color(0.95, 0.4, 0.1, 0.35 * fade))
-	draw_circle(Vector2.ZERO, radius * 0.65 * flicker, Color(1.0, 0.65, 0.2, 0.4 * fade))
-	draw_circle(Vector2.ZERO, radius * 0.3, Color(1.0, 0.9, 0.5, 0.35 * fade))
+	AtlasArt.disc(self, Vector2.ZERO, radius * flicker, Color(0.95, 0.4, 0.1, 0.35 * fade))
+	AtlasArt.disc(self, Vector2.ZERO, radius * 0.65 * flicker, Color(1.0, 0.65, 0.2, 0.4 * fade))
+	AtlasArt.disc(self, Vector2.ZERO, radius * 0.3, Color(1.0, 0.9, 0.5, 0.35 * fade))

@@ -15,6 +15,7 @@ config/description="Survivor mobile post-apocalyptique : tuez des zombies en mas
 run/main_scene="res://scenes/camp.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
+run/max_fps=60
 
 [display]
 
@@ -44,6 +45,10 @@ pointing/emulate_touch_from_mouse=true
 2d_physics/layer_2="zombies"
 2d_physics/layer_3="eclats"
 2d_physics/layer_4="obstacles"
+
+[physics]
+
+common/max_physics_steps_per_frame=3
 
 [rendering]
 

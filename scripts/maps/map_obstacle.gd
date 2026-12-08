@@ -43,7 +43,7 @@ func _draw() -> void:
 		Style.BUILDING:
 			draw_rect(r, color)
 			draw_rect(r.grow(-14), color.lightened(0.08))
-			draw_rect(r, color.darkened(0.4), false, 4.0)
+			AtlasArt.frame(self, r, color.darkened(0.4), 4.0)
 			# Toit : bouches d'aération
 			var n := maxi(1, int(r.size.x / 120.0))
 			for i in n:
@@ -54,15 +54,15 @@ func _draw() -> void:
 			var cabin := Rect2(r.position + r.size * Vector2(0.28, 0.12), r.size * Vector2(0.44, 0.76))
 			draw_rect(cabin, color.darkened(0.3))
 			draw_rect(Rect2(cabin.position + Vector2(4, 4), Vector2(cabin.size.x * 0.25, cabin.size.y - 8)), Color(0.55, 0.65, 0.7, 0.6))
-			draw_rect(r, Color(0, 0, 0, 0.5), false, 3.0)
+			AtlasArt.frame(self, r, Color(0, 0, 0, 0.5), 3.0)
 		Style.WALL:
 			draw_rect(r, color)
 			var brick := 40.0
 			var x := r.position.x + brick
 			while x < r.end.x:
-				draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), color.darkened(0.3), 2.0)
+				draw_rect(Rect2(x - 1.0, r.position.y, 2.0, r.size.y), color.darkened(0.3))
 				x += brick
-			draw_rect(r, color.darkened(0.4), false, 3.0)
+			AtlasArt.frame(self, r, color.darkened(0.4), 3.0)
 		Style.CRATES:
 			var s := minf(r.size.x, r.size.y)
 			var x := r.position.x
@@ -72,6 +72,6 @@ func _draw() -> void:
 					var c := Rect2(Vector2(x, y), Vector2(minf(s, r.end.x - x), minf(s, r.end.y - y))).grow(-3)
 					draw_rect(c, color)
 					draw_line(c.position, c.end, color.darkened(0.35), 3.0)
-					draw_rect(c, color.darkened(0.4), false, 3.0)
+					AtlasArt.frame(self, c, color.darkened(0.4), 3.0)
 					y += s
 				x += s
