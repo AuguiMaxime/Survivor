@@ -1,9 +1,10 @@
 class_name Hud
 extends CanvasLayer
-## Interface en partie : barre d'XP, niveau, minuteur, zombies tués, bouton pause.
+## Interface en partie : barre d'XP, niveau, minuteur, zombies tués, boutons carte et pause.
 ## Les marges laissent libres les bords de l'écran (encoches).
 
 signal pause_pressed
+signal map_pressed
 
 var _xp_bar: ProgressBar
 var _level_label: Label
@@ -69,6 +70,15 @@ func _ready() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(right)
+	right.add_theme_constant_override("separation", 12)
+	var map_btn := Button.new()
+	map_btn.text = "Carte"
+	map_btn.custom_minimum_size = Vector2(110, 80)
+	map_btn.focus_mode = Control.FOCUS_NONE
+	map_btn.add_theme_font_size_override("font_size", 26)
+	UiStyle.style_button(map_btn, Color(1, 1, 1, 0.4), Color(0, 0, 0, 0.45))
+	map_btn.pressed.connect(func() -> void: map_pressed.emit())
+	right.add_child(map_btn)
 	var pause := Button.new()
 	pause.text = "II"
 	pause.custom_minimum_size = Vector2(80, 80)
@@ -109,7 +119,10 @@ func _ready() -> void:
 	add_child(_banner)
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_banner.offset_top = 300
-	_banner.offset_bottom = 360
+	_banner.offset_bottom = 420
+	_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner.offset_left = 30
+	_banner.offset_right = -30
 
 
 func _make_label(text: String) -> Label:
@@ -148,6 +161,7 @@ func set_boss(boss: Boss) -> void:
 
 func show_banner(text: String, duration := 2.5) -> void:
 	_banner.text = text
+	_banner.add_theme_font_size_override("font_size", 44 if text.length() < 32 else 34)
 	_banner.visible = true
 	_banner_t = duration
 

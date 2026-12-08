@@ -1,6 +1,7 @@
 extends Node2D
 ## Chef d'orchestre d'une partie : vagues de zombies, mini-boss toutes les 2 minutes,
-## boss de zone à 14 minutes, éclats d'XP, montées de niveau, coffres, pause et fin de partie.
+## boss de zone à 14 minutes, éclats d'XP, montées de niveau, coffres, carte de la zone
+## et objectifs secrets, pause et fin de partie.
 
 const ZOMBIE_SCENE := preload("res://scenes/zombie.tscn")
 const BOSS_SCENE := preload("res://scenes/boss.tscn")
@@ -36,6 +37,7 @@ var _boss_spawned := false
 var _pending_levels := 0
 var _pending_chests := 0
 var _boss: Boss
+var map: GameMap
 
 @onready var player: Player = $World/Player
 @onready var zombies_root: Node2D = $World/Zombies
@@ -45,6 +47,7 @@ var _boss: Boss
 @onready var joystick: TouchJoystick = $Controls/Joystick
 @onready var level_up_menu: LevelUpMenu = $LevelUpMenu
 @onready var overlay: MenuOverlay = $Overlay
+@onready var map_view: MapView = $MapView
 
 
 func _ready() -> void:
@@ -53,8 +56,9 @@ func _ready() -> void:
 	_adapt_to_orientation()
 	zone_index = clampi(zone_override if zone_override >= 0 else int(Save.data.zone), 0, ZombieTypes.ZONES.size() - 1)
 	zone = ZombieTypes.ZONES[zone_index]
+	_load_map()
 	var hero := hero_override if hero_override != "" else str(Save.data.hero)
-	if not Heroes.HEROES.has(hero):
+	if not Heroes.HEROES.has(hero) or (hero_override == "" and Secrets.is_hero_locked(hero)):
 		hero = "leo"
 	player.joystick = joystick
 	player.autopilot = autoplay
@@ -65,7 +69,37 @@ func _ready() -> void:
 	level_up_menu.rerolls_left = Save.rerolls()
 	level_up_menu.chosen.connect(_on_upgrade_chosen)
 	hud.pause_pressed.connect(open_pause)
+	hud.map_pressed.connect(open_map)
+	map_view.closed.connect(_resume)
 	hud.show_banner("Zone %d : %s" % [zone_index + 1, zone.name])
+
+
+## Charge la carte de la zone sous le monde, place le joueur au départ et branche les secrets.
+func _load_map() -> void:
+	map = (load(zone.map) as PackedScene).instantiate()
+	map.z_index = -10
+	add_child(map)
+	move_child(map, 0)
+	player.global_position = map.player_start
+	map.start(player)
+	for o in map.objectives():
+		o.message.connect(func(text: String) -> void: hud.show_banner(text, 4.0))
+		o.completed.connect(_on_secret_completed)
+	var cam := player.get_node("Camera2D") as Camera2D
+	var b := map.bounds().grow(240.0)
+	cam.limit_left = int(b.position.x)
+	cam.limit_top = int(b.position.y)
+	cam.limit_right = int(b.end.x)
+	cam.limit_bottom = int(b.end.y)
+	cam.reset_smoothing()
+
+
+func _on_secret_completed(o: SecretObjective, reward_text: String) -> void:
+	hud.show_banner("Secret découvert : %s !\n%s" % [o.title, reward_text], 5.0)
+	# Une nouvelle attaque est donnée tout de suite s'il reste un emplacement.
+	if o.reward == SecretObjective.Reward.WEAPON and not player.weapons.has(o.reward_id) \
+			and player.weapons.size() < Upgrades.MAX_WEAPONS:
+		player.add_weapon(o.reward_id)
 
 
 ## Même échelle en portrait et en paysage : on garde 720 px sur le petit côté de l'écran.
@@ -138,7 +172,7 @@ func _view_half_size() -> Vector2:
 
 func _random_offscreen_position() -> Vector2:
 	var r := _view_half_size().length() + SPAWN_MARGIN
-	return player.global_position + Vector2.RIGHT.rotated(randf() * TAU) * r
+	return map.clamp_point(player.global_position + Vector2.RIGHT.rotated(randf() * TAU) * r)
 
 
 func _spawn_ring(count: int) -> void:
@@ -146,7 +180,7 @@ func _spawn_ring(count: int) -> void:
 	for i in count:
 		if zombies_root.get_child_count() >= MAX_ZOMBIES:
 			return
-		var pos := player.global_position + Vector2.RIGHT.rotated(TAU * i / count) * r
+		var pos := map.clamp_point(player.global_position + Vector2.RIGHT.rotated(TAU * i / count) * r)
 		_spawn_zombie("rodeur", pos)
 
 
@@ -192,6 +226,7 @@ func spawn_boss(id: String) -> void:
 func _on_zombie_died(z: Zombie) -> void:
 	kills += 1
 	hud.set_kills(kills)
+	map.on_zombie_killed(z.global_position)
 	run_account_xp += z.account_xp
 	run_scrap += z.scrap
 	# Inès : les zombies tués par le feu laissent une flaque de feu.
@@ -269,8 +304,15 @@ func _on_upgrade_chosen(choice: Dictionary) -> void:
 
 # --- Pause et fin de partie ---------------------------------------------
 
+func open_map() -> void:
+	if game_over or level_up_menu.visible or overlay.visible or map_view.visible:
+		return
+	get_tree().paused = true
+	map_view.open(map, player)
+
+
 func open_pause() -> void:
-	if game_over or level_up_menu.visible or overlay.visible:
+	if game_over or level_up_menu.visible or overlay.visible or map_view.visible:
 		return
 	get_tree().paused = true
 	overlay.show_menu("Pause", "", [["Reprendre", _resume], ["Recommencer", restart], ["Abandonner", _abandon]])
@@ -278,6 +320,7 @@ func open_pause() -> void:
 
 func _resume() -> void:
 	overlay.close()
+	map_view.close()
 	get_tree().paused = level_up_menu.visible
 
 
@@ -305,6 +348,7 @@ func _end_run(victory: bool) -> void:
 		return
 	game_over = true
 	level_up_menu.hide()
+	map_view.close()
 	get_tree().paused = true
 	var unlocked := Save.add_run_rewards(run_account_xp, run_scrap, kills, run_bosses, int(elapsed))
 	var title := "Zone terminée !" if victory else "Tu es tombé"
@@ -327,6 +371,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		open_pause()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M:
+		open_map()
+		return
 	# Raccourcis de développement (uniquement dans l'éditeur / les versions de debug).
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
@@ -338,3 +385,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				spawn_boss(zone.boss)
 			KEY_F4:
 				elapsed += 60.0
+			KEY_F5:
+				# Réussit l'objectif secret le plus proche.
+				var best: SecretObjective = null
+				for o in map.objectives():
+					if not o.done and (best == null or player.global_position.distance_to(o.global_position) < player.global_position.distance_to(best.global_position)):
+						best = o
+				if best:
+					best.complete()

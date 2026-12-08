@@ -90,12 +90,12 @@ static func roll_level_choices(player: Player, count: int = 3) -> Array[Dictiona
 	return _pick(pool, count)
 
 
-## Coffre de boss : une nouvelle attaque, ou 2 niveaux d'un coup si les 6 emplacements sont pris.
+## Coffre de boss : une nouvelle attaque (hors attaques verrouillées par un secret), ou 2 niveaux d'un coup si les 6 emplacements sont pris.
 static func roll_chest_choices(player: Player, count: int = 3) -> Array[Dictionary]:
 	var pool: Array[Dictionary] = []
 	if player.weapons.size() < MAX_WEAPONS:
 		for id in WEAPONS:
-			if not player.weapons.has(id):
+			if not player.weapons.has(id) and not Secrets.is_weapon_locked(id):
 				pool.append({"type": "weapon", "id": id, "level": 1})
 	if pool.is_empty():
 		for id in player.weapons:

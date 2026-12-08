@@ -1,0 +1,228 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/maps/game_map.gd" id="1_jqxu6"]
+[ext_resource type="Script" path="res://scripts/maps/map_obstacle.gd" id="2_feghp"]
+[ext_resource type="Script" path="res://scripts/maps/secret_objective.gd" id="3_wxfio"]
+[ext_resource type="Script" path="res://scripts/maps/secret_item.gd" id="4_kvogu"]
+
+[node name="Autoroute" type="Node2D" unique_id=458889979]
+script = ExtResource("1_jqxu6")
+map_name = "Autoroute"
+map_size = Vector2(6400, 3600)
+player_start = Vector2(-1200, 0)
+ground_colors = PackedColorArray(0.20392157, 0.20784314, 0.22745098, 1, 0.21568628, 0.21960784, 0.23529412, 1, 0.19607843, 0.2, 0.21568628, 1, 0.22352941, 0.22745098, 0.23921569, 1)
+stain_color = Color(0.1, 0.1, 0.1, 0.35)
+
+[node name="Obstacles" type="Node2D" parent="." unique_id=1323258117]
+
+[node name="Obstacle1" type="StaticBody2D" parent="Obstacles" unique_id=62153007]
+position = Vector2(-600, -500)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(4200, 24)
+style = 2
+color = Color(0.54901963, 0.56078434, 0.5803922, 1)
+
+[node name="Obstacle2" type="StaticBody2D" parent="Obstacles" unique_id=1746432816]
+position = Vector2(600, 500)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(4200, 24)
+style = 2
+color = Color(0.54901963, 0.56078434, 0.5803922, 1)
+
+[node name="Obstacle3" type="StaticBody2D" parent="Obstacles" unique_id=1630128588]
+position = Vector2(-2600, -900)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.48235294, 0.22745098, 0.18039216, 1)
+
+[node name="Obstacle4" type="StaticBody2D" parent="Obstacles" unique_id=382226088]
+position = Vector2(-1700, -250)
+rotation = 0.2617994
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.22745098, 0.32941177, 0.4392157, 1)
+
+[node name="Obstacle5" type="StaticBody2D" parent="Obstacles" unique_id=705386187]
+position = Vector2(-900, -1000)
+rotation = -0.34906584
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.42352942, 0.41568628, 0.22745098, 1)
+
+[node name="Obstacle6" type="StaticBody2D" parent="Obstacles" unique_id=1198190532]
+position = Vector2(-200, 250)
+rotation = 1.3962634
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.33333334, 0.33333334, 0.33333334, 1)
+
+[node name="Obstacle7" type="StaticBody2D" parent="Obstacles" unique_id=1125087045]
+position = Vector2(400, -800)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.48235294, 0.22745098, 0.18039216, 1)
+
+[node name="Obstacle8" type="StaticBody2D" parent="Obstacles" unique_id=668988966]
+position = Vector2(1100, 900)
+rotation = 0.2617994
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.22745098, 0.32941177, 0.4392157, 1)
+
+[node name="Obstacle9" type="StaticBody2D" parent="Obstacles" unique_id=214014833]
+position = Vector2(2300, -900)
+rotation = -0.34906584
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.42352942, 0.41568628, 0.22745098, 1)
+
+[node name="Obstacle10" type="StaticBody2D" parent="Obstacles" unique_id=1216829248]
+position = Vector2(2700, 1100)
+rotation = 1.3962634
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.33333334, 0.33333334, 0.33333334, 1)
+
+[node name="Obstacle11" type="StaticBody2D" parent="Obstacles" unique_id=1903910237]
+position = Vector2(-1300, 1200)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.48235294, 0.22745098, 0.18039216, 1)
+
+[node name="Obstacle12" type="StaticBody2D" parent="Obstacles" unique_id=892884997]
+position = Vector2(-150, 1000)
+rotation = -0.5235988
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.3647059, 0.2901961, 0.22745098, 1)
+
+[node name="Obstacle13" type="StaticBody2D" parent="Obstacles" unique_id=1424288271]
+position = Vector2(120, 1150)
+rotation = 0.41887903
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.3647059, 0.2901961, 0.22745098, 1)
+
+[node name="Obstacle14" type="StaticBody2D" parent="Obstacles" unique_id=1474999561]
+position = Vector2(260, 880)
+rotation = 0.9075712
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(130, 70)
+style = 1
+color = Color(0.3647059, 0.2901961, 0.22745098, 1)
+
+[node name="Obstacle15" type="StaticBody2D" parent="Obstacles" unique_id=304592448]
+position = Vector2(-2600, 0)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(380, 260)
+color = Color(0.41568628, 0.39215687, 0.34509805, 1)
+
+[node name="Obstacle16" type="StaticBody2D" parent="Obstacles" unique_id=697826879]
+position = Vector2(-2250, 300)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(120, 120)
+style = 3
+color = Color(0.5411765, 0.41568628, 0.22745098, 1)
+
+[node name="Obstacle17" type="StaticBody2D" parent="Obstacles" unique_id=1709571709]
+position = Vector2(1800, -1200)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(60, 200)
+color = Color(0.3529412, 0.39215687, 0.4392157, 1)
+
+[node name="Obstacle18" type="StaticBody2D" parent="Obstacles" unique_id=992471565]
+position = Vector2(1800, -400)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(60, 200)
+color = Color(0.3529412, 0.39215687, 0.4392157, 1)
+
+[node name="Obstacle19" type="StaticBody2D" parent="Obstacles" unique_id=1076927989]
+position = Vector2(1800, 400)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(60, 200)
+color = Color(0.3529412, 0.39215687, 0.4392157, 1)
+
+[node name="Obstacle20" type="StaticBody2D" parent="Obstacles" unique_id=325819477]
+position = Vector2(1800, 1200)
+script = ExtResource("2_feghp")
+obstacle_size = Vector2(60, 200)
+color = Color(0.3529412, 0.39215687, 0.4392157, 1)
+
+[node name="Objectifs" type="Node2D" parent="." unique_id=101041833]
+
+[node name="Jerricans" type="Node2D" parent="Objectifs" unique_id=605549972]
+position = Vector2(-2350, -250)
+script = ExtResource("3_wxfio")
+objective_id = "jerricans"
+title = "Le plein de la station"
+hint = "La station-service de l'ouest est à sec. 5 jerricans traînent le long de l'autoroute."
+radius = 260.0
+target = 0
+reward_id = "sam"
+reward_amount = 0
+
+[node name="Objet1" type="Node2D" parent="Objectifs/Jerricans" unique_id=1442030945]
+position = Vector2(-550, 1750)
+script = ExtResource("4_kvogu")
+item_name = "Jerrican"
+color = Color(0.8509804, 0.2901961, 0.23921569, 1)
+
+[node name="Objet2" type="Node2D" parent="Objectifs/Jerricans" unique_id=1202476262]
+position = Vector2(1550, -1250)
+script = ExtResource("4_kvogu")
+item_name = "Jerrican"
+color = Color(0.8509804, 0.2901961, 0.23921569, 1)
+
+[node name="Objet3" type="Node2D" parent="Objectifs/Jerricans" unique_id=1165058494]
+position = Vector2(3250, 1750)
+script = ExtResource("4_kvogu")
+item_name = "Jerrican"
+color = Color(0.8509804, 0.2901961, 0.23921569, 1)
+
+[node name="Objet4" type="Node2D" parent="Objectifs/Jerricans" unique_id=1706195608]
+position = Vector2(5250, -1250)
+script = ExtResource("4_kvogu")
+item_name = "Jerrican"
+color = Color(0.8509804, 0.2901961, 0.23921569, 1)
+
+[node name="Objet5" type="Node2D" parent="Objectifs/Jerricans" unique_id=1183988586]
+position = Vector2(5300, 1650)
+script = ExtResource("4_kvogu")
+item_name = "Jerrican"
+color = Color(0.8509804, 0.2901961, 0.23921569, 1)
+
+[node name="Peage" type="Node2D" parent="Objectifs" unique_id=182732437]
+position = Vector2(1950, 0)
+script = ExtResource("3_wxfio")
+objective_id = "peage"
+title = "La borne du péage"
+hint = "Une borne du péage, à l'est, peut encore se rallumer. Reste près d'elle pendant qu'elle redémarre."
+kind = 1
+radius = 230.0
+target = 30
+reward = 1
+reward_id = "laser"
+reward_amount = 0
+
+[node name="Carambolage" type="Node2D" parent="Objectifs" unique_id=1103756226]
+position = Vector2(80, 1050)
+script = ExtResource("3_wxfio")
+objective_id = "carambolage"
+title = "Le carambolage"
+hint = "Un carambolage bloque la voie sud. Les zombies s'y entassent : nettoie le secteur."
+kind = 2
+radius = 450.0
+target = 200
+reward = 2
+reward_amount = 400

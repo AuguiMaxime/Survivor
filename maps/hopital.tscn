@@ -1,0 +1,163 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/maps/game_map.gd" id="1_frvjp"]
+[ext_resource type="Script" path="res://scripts/maps/map_obstacle.gd" id="2_28y0l"]
+[ext_resource type="Script" path="res://scripts/maps/secret_objective.gd" id="3_w6rra"]
+[ext_resource type="Script" path="res://scripts/maps/secret_item.gd" id="4_vgiwt"]
+
+[node name="Hopital" type="Node2D" unique_id=1784730148]
+script = ExtResource("1_frvjp")
+map_name = "Hôpital"
+map_size = Vector2(4400, 4400)
+player_start = Vector2(0, 300)
+ground_colors = PackedColorArray(0.23529412, 0.24705882, 0.23921569, 1, 0.24705882, 0.25882354, 0.2509804, 1, 0.22745098, 0.23921569, 0.23137255, 1, 0.25490198, 0.26666668, 0.25882354, 1)
+stain_color = Color(0.45, 0.12, 0.12, 0.25)
+
+[node name="Obstacles" type="Node2D" parent="." unique_id=1467764762]
+
+[node name="Obstacle1" type="StaticBody2D" parent="Obstacles" unique_id=1200724680]
+position = Vector2(0, -700)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(1400, 300)
+color = Color(0.43529412, 0.4627451, 0.44705883, 1)
+
+[node name="Obstacle2" type="StaticBody2D" parent="Obstacles" unique_id=549549352]
+position = Vector2(-1200, -1300)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(400, 700)
+color = Color(0.43529412, 0.4627451, 0.44705883, 1)
+
+[node name="Obstacle3" type="StaticBody2D" parent="Obstacles" unique_id=230533388]
+position = Vector2(1200, -1300)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(400, 700)
+color = Color(0.43529412, 0.4627451, 0.44705883, 1)
+
+[node name="Obstacle4" type="StaticBody2D" parent="Obstacles" unique_id=702314810]
+position = Vector2(-1500, 400)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(600, 350)
+color = Color(0.37254903, 0.4, 0.38431373, 1)
+
+[node name="Obstacle5" type="StaticBody2D" parent="Obstacles" unique_id=1150348908]
+position = Vector2(1500, 300)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(600, 350)
+color = Color(0.37254903, 0.4, 0.38431373, 1)
+
+[node name="Obstacle6" type="StaticBody2D" parent="Obstacles" unique_id=645282421]
+position = Vector2(-500, 900)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(30, 800)
+style = 2
+color = Color(0.49019608, 0.52156866, 0.50980395, 1)
+
+[node name="Obstacle7" type="StaticBody2D" parent="Obstacles" unique_id=666620413]
+position = Vector2(500, 900)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(30, 800)
+style = 2
+color = Color(0.49019608, 0.52156866, 0.50980395, 1)
+
+[node name="Obstacle8" type="StaticBody2D" parent="Obstacles" unique_id=1366304598]
+position = Vector2(-300, 1800)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(140, 90)
+style = 3
+color = Color(0.5411765, 0.56078434, 0.54901963, 1)
+
+[node name="Obstacle9" type="StaticBody2D" parent="Obstacles" unique_id=338071907]
+position = Vector2(350, 1700)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(140, 90)
+style = 3
+color = Color(0.5411765, 0.56078434, 0.54901963, 1)
+
+[node name="Obstacle10" type="StaticBody2D" parent="Obstacles" unique_id=461216312]
+position = Vector2(900, -200)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(140, 90)
+style = 3
+color = Color(0.5411765, 0.56078434, 0.54901963, 1)
+
+[node name="Obstacle11" type="StaticBody2D" parent="Obstacles" unique_id=1091013895]
+position = Vector2(-900, -200)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(140, 90)
+style = 3
+color = Color(0.5411765, 0.56078434, 0.54901963, 1)
+
+[node name="Obstacle12" type="StaticBody2D" parent="Obstacles" unique_id=1855396728]
+position = Vector2(-1800, -300)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(150, 75)
+style = 1
+color = Color(0.9098039, 0.8862745, 0.83137256, 1)
+
+[node name="Obstacle13" type="StaticBody2D" parent="Obstacles" unique_id=17837535]
+position = Vector2(1900, -500)
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(150, 75)
+style = 1
+color = Color(0.9098039, 0.8862745, 0.83137256, 1)
+
+[node name="Obstacle14" type="StaticBody2D" parent="Obstacles" unique_id=589265966]
+position = Vector2(0, 2000)
+rotation = 1.5707964
+script = ExtResource("2_28y0l")
+obstacle_size = Vector2(150, 75)
+style = 1
+color = Color(0.9098039, 0.8862745, 0.83137256, 1)
+
+[node name="Objectifs" type="Node2D" parent="." unique_id=886873495]
+
+[node name="Dossiers" type="Node2D" parent="Objectifs" unique_id=860035235]
+position = Vector2(0, -1500)
+script = ExtResource("3_w6rra")
+objective_id = "dossiers"
+title = "Les dossiers de Kara"
+hint = "Trois dossiers médicaux parlent d'une militaire soignée ici. Ils sont éparpillés dans l'hôpital."
+target = 0
+reward_id = "kara"
+reward_amount = 0
+
+[node name="Objet1" type="Node2D" parent="Objectifs/Dossiers" unique_id=1291344062]
+position = Vector2(-1900, -400)
+script = ExtResource("4_vgiwt")
+item_name = "Dossier médical"
+color = Color(0.9098039, 0.8862745, 0.83137256, 1)
+
+[node name="Objet2" type="Node2D" parent="Objectifs/Dossiers" unique_id=468791635]
+position = Vector2(1900, 2500)
+script = ExtResource("4_vgiwt")
+item_name = "Dossier médical"
+color = Color(0.9098039, 0.8862745, 0.83137256, 1)
+
+[node name="Objet3" type="Node2D" parent="Objectifs/Dossiers" unique_id=705712175]
+position = Vector2(-700, 3400)
+script = ExtResource("4_vgiwt")
+item_name = "Dossier médical"
+color = Color(0.9098039, 0.8862745, 0.83137256, 1)
+
+[node name="Morgue" type="Node2D" parent="Objectifs" unique_id=991349871]
+position = Vector2(-1400, 1300)
+script = ExtResource("3_w6rra")
+objective_id = "morgue"
+title = "La morgue"
+hint = "Ça grouille du côté de la morgue, au sud-ouest. Personne n'ose y aller."
+kind = 2
+radius = 380.0
+target = 250
+reward = 2
+reward_amount = 600
+
+[node name="Heliport" type="Node2D" parent="Objectifs" unique_id=2053368437]
+position = Vector2(1400, 1450)
+script = ExtResource("3_w6rra")
+objective_id = "heliport"
+title = "L'héliport"
+hint = "Le toit-héliport du sud-est capte encore la radio militaire. Écoute assez longtemps."
+kind = 1
+target = 40
+reward = 2
+reward_amount = 500

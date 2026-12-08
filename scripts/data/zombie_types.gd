@@ -18,15 +18,16 @@ const TYPES := {
 		"color": Color("5f8f7a"), "behavior": "spitter"},
 }
 
-## Chaque zone multiplie les PV et ajoute des zombies plus durs, à partir d'une minute donnée.
+## Chaque zone a sa carte (res://maps/, à modifier dans l'éditeur Godot),
+## multiplie les PV et ajoute des zombies plus durs, à partir d'une minute donnée.
 const ZONES := [
-	{"name": "Banlieue", "hp_mult": 1.0, "elite_chance": 0.0,
+	{"name": "Banlieue", "map": "res://maps/banlieue.tscn", "hp_mult": 1.0, "elite_chance": 0.0,
 		"types": {"rodeur": 0.0, "coureur": 120.0, "gonfle": 240.0},
 		"mini_bosses": ["gros", "cracheuse"], "boss": "boucher"},
-	{"name": "Autoroute", "hp_mult": 1.8, "elite_chance": 0.05,
+	{"name": "Autoroute", "map": "res://maps/autoroute.tscn", "hp_mult": 1.8, "elite_chance": 0.05,
 		"types": {"rodeur": 0.0, "coureur": 60.0, "chien": 120.0, "gonfle": 180.0, "cracheur": 240.0},
 		"mini_bosses": ["gros", "cracheuse"], "boss": "boucher"},
-	{"name": "Hôpital", "hp_mult": 3.0, "elite_chance": 0.08,
+	{"name": "Hôpital", "map": "res://maps/hopital.tscn", "hp_mult": 3.0, "elite_chance": 0.08,
 		"types": {"rodeur": 0.0, "coureur": 0.0, "chien": 60.0, "cracheur": 120.0, "gonfle": 120.0},
 		"mini_bosses": ["gros", "cracheuse"], "boss": "boucher"},
 ]
