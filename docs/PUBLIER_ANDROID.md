@@ -1,6 +1,6 @@
 # Exporter l'AAB et le publier en test sur Google Play (Windows)
 
-Ce guide part du projet cloné dans `D:\Survivor` avec Godot 4.7.1 déjà installé.
+Ce guide part du projet cloné dans `D:\Survivor` avec **Godot 4.7.2** déjà installé (si vous changez de version de Godot, réinstallez les modèles d'export **et** le modèle de compilation Android de la même version).
 Le dépôt contient déjà le préréglage d'export **« Android (Play Store AAB) »** (`export_presets.cfg`) :
 nom de paquet `com.auguimaxime.dernierrempart`, version `0.1.0` (code 1), AAB via Gradle,
 cible Android 16 (API 36, exigée par Google Play), ARM 32 et 64 bits, icônes adaptatives,
@@ -16,7 +16,7 @@ portrait **et** paysage (orientation « capteur » réglée dans le projet).
 ## 1. Installer les outils (une seule fois, ~30 min)
 
 1. **Modèles d'export Godot** : dans Godot, *Éditeur > Gérer les modèles d'export… > Télécharger et installer*
-   (ils doivent correspondre exactement à la version de l'éditeur, 4.7.1).
+   (ils doivent correspondre exactement à la version de l'éditeur, ici 4.7.2).
 2. **Android Studio** : l'installer depuis <https://developer.android.com/studio>, le lancer une fois et
    laisser l'assistant installer le SDK (dossier par défaut `C:\Users\<vous>\AppData\Local\Android\Sdk`).
    Android Studio contient déjà un JDK (dossier `jbr`) : pas besoin d'installer Java à part.
@@ -29,8 +29,18 @@ portrait **et** paysage (orientation « capteur » réglée dans le projet).
 4. Dans Godot : *Éditeur > Paramètres de l'éditeur > Export > Android* :
    - **Java SDK Path** : `C:\Program Files\Android\Android Studio\jbr`
    - **Android SDK Path** : `C:\Users\<vous>\AppData\Local\Android\Sdk`
-5. Dans Godot, projet ouvert : *Projet > Installer le modèle de build Android…* (crée le dossier `android/`,
-   ignoré par Git).
+5. Dans Godot, projet ouvert : *Projet > Installer le modèle de compilation Android…* (crée le dossier `android/`,
+   ignoré par Git). Sans ce dossier, l'export AAB échoue.
+
+   Équivalent en PowerShell si le menu ne marche pas (adapter `4.7.2.stable` à votre version) :
+
+   ```powershell
+   $src = "$env:APPDATA\Godot\export_templates\4.7.2.stable\android_source.zip"
+   New-Item -ItemType Directory -Force D:\Survivor\android\build | Out-Null
+   Expand-Archive $src -DestinationPath D:\Survivor\android\build -Force
+   Set-Content D:\Survivor\android\.build_version "4.7.2.stable" -NoNewline
+   New-Item D:\Survivor\android\build\.gdignore -ItemType File -Force | Out-Null
+   ```
 
 ## 2. Créer la clé d'upload (une seule fois)
 
@@ -53,8 +63,24 @@ mkdir D:\Cles
 1. *Projet > Exporter…*, choisir **Android (Play Store AAB)**.
 2. Section **Keystore** : *Release* = `D:\Cles\dernier-rempart-upload.jks`, *Release User* = `upload`,
    *Release Password* = le mot de passe.
-3. *Exporter le projet…*, **décocher « Exporter avec débogage »**, enregistrer dans `D:\Survivor\build\DernierRempart.aab`.
+3. *Exporter le projet…*, **décocher « Exporter avec débogage »**, garder le chemin proposé
+   `export/DernierRempart.aab` (dans le projet, ignoré par Git).
 4. Le premier export télécharge Gradle et ses dépendances : compter quelques minutes.
+
+> ⚠️ Toujours exporter vers un **chemin relatif dans le projet** (`export/...`). Un chemin absolu
+> comme `D:\dernierrempart.aab` fait échouer Gradle (« Failed to create directory 'D:\Survivor\android\build\D:' »).
+
+En ligne de commande (PowerShell, depuis `D:\Survivor`). La clé est lue dans les réglages de l'éditeur
+(étape 2 ci-dessus, faite une fois) ou dans ces variables d'environnement :
+
+```powershell
+$env:GODOT_ANDROID_KEYSTORE_RELEASE_PATH = "D:\Cles\dernier-rempart-upload.jks"
+$env:GODOT_ANDROID_KEYSTORE_RELEASE_USER = "upload"
+$env:GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD = Read-Host "Mot de passe de la clé"
+New-Item -ItemType Directory -Force export | Out-Null
+& "D:\Godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path . `
+  --export-release "Android (Play Store AAB)" export/DernierRempart.aab
+```
 
 **À chaque nouvel envoi** sur la Play Console, augmenter *Version > Code* (2, 3, 4…) et si besoin *Version > Name*.
 
@@ -89,7 +115,8 @@ Prévenir les testeurs qu'ils doivent rester inscrits 14 jours et ouvrir le jeu 
 | Message | Solution |
 |---|---|
 | « Invalid Java SDK path » | Le chemin doit être le dossier qui contient `bin` (`...\Android Studio\jbr`). |
-| « Android build template not installed » | *Projet > Installer le modèle de build Android…* |
-| « Target SDK ... » à l'envoi sur Play | Laisser *Gradle Build > Target SDK* vide (36 par défaut en 4.7.1). |
+| « Android build template not installed » | *Projet > Installer le modèle de compilation Android…* (ou la commande PowerShell de l'étape 1.5). |
+| « Failed to create directory '...\\android\\build\\D:' » | Exporter vers un chemin relatif : `export/DernierRempart.aab`. |
+| « Target SDK ... » à l'envoi sur Play | Laisser *Gradle Build > Target SDK* vide (36 par défaut en 4.7.x). |
 | « Version code 1 has already been used » | Augmenter *Version > Code*. |
 | L'AAB est signé en debug | Décocher « Exporter avec débogage » à l'export. |
