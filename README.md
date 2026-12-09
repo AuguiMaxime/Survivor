@@ -20,6 +20,25 @@ On se déplace, les armes tirent seules, on tue des zombies en masse pour gagner
 
 Les graphismes sont dessinés en code (formes simples) en attendant les vrais assets.
 
+### Style visuel (noir et vert)
+
+Charte « gaming » : fond noir, accent vert néon, cadres à coins coupés, police **Chakra Petch** (OFL).
+Palette et composants dans `scripts/ui/ui_style.gd`, icônes vectorielles dans `scripts/ui/hud_icon.gd`.
+Le thème global `ui/theme.tres` est généré depuis `UiStyle.build_theme()` :
+`godot --headless --script res://tests/generer_theme.gd` (à relancer après avoir changé la palette).
+
+### Performances mobiles
+
+- Les zombies, leurs ombres, les éclats d'XP et les disques des effets sont des sprites rangés dans **un seul atlas**
+  (`scripts/core/atlas_art.gd`), généré au premier lancement puis mis en cache dans `user://` : toute la horde
+  s'affiche en quelques appels de dessin. Éviter `draw_circle()` / traits épais dans ce qui est affiché en grand
+  nombre : utiliser `AtlasArt.disc()` et `AtlasArt.frame()`.
+- Les zombies ne se bousculent plus par le moteur physique : `Main.update_separation()` les écarte (grille, O(n)).
+- Les armes trouvent leurs cibles par des requêtes physiques natives (`scripts/core/horde.gd`).
+- Le sol est dessiné une fois, en blocs ; 60 images/s maximum (écrans 120 Hz) ; 3 pas de physique max par image.
+- Banc d'essai : `godot --headless --fixed-fps 60 --script res://tests/perf_test.gd -- 30 400`
+  (400 zombies, 6 armes ultimes). Sur PC : 10,7 → 4 ms de CPU par image ; rendu logiciel 79 → 36 ms.
+
 ### Raccourcis de développement (éditeur seulement)
 
 | Touche | Effet |

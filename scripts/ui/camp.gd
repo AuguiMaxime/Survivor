@@ -27,8 +27,7 @@ func _adapt_to_orientation() -> void:
 func _build() -> void:
 	for c in get_children():
 		c.queue_free()
-	var bg := ColorRect.new()
-	bg.color = Color("23221e")
+	var bg := GridBackground.new()
 	add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -46,31 +45,70 @@ func _build() -> void:
 	margin.add_theme_constant_override("margin_bottom", 48)
 	center.add_child(margin)
 	_content = VBoxContainer.new()
-	_content.custom_minimum_size = Vector2(660, 0)
-	_content.add_theme_constant_override("separation", 16)
+	_content.custom_minimum_size = Vector2(670, 0)
+	_content.add_theme_constant_override("separation", 18)
 	margin.add_child(_content)
 	if _view == "artifacts":
 		_build_artifacts()
 		return
 
-	var title := _label("Dernier Rempart", 56, UiStyle.ACCENT)
+	# Logo
+	var logo := VBoxContainer.new()
+	logo.add_theme_constant_override("separation", -10)
+	_content.add_child(logo)
+	var top := UiStyle.label("DERNIER", 40, UiStyle.TEXT, true)
+	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	logo.add_child(top)
+	var title := UiStyle.label("REMPART", 84, UiStyle.NEON, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_content.add_child(title)
-	var sub := _label("Le camp", 28, Color(1, 1, 1, 0.6))
+	title.add_theme_color_override("font_outline_color", Color(UiStyle.NEON, 0.22))
+	title.add_theme_constant_override("outline_size", 18)
+	logo.add_child(title)
+	var sub := UiStyle.label("·  LE CAMP  ·", 22, UiStyle.MUTED, true)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(sub)
 
-	# Compte
+	# Carte du compte : niveau, XP, ferraille
 	var lvl := Save.level()
-	_content.add_child(_label("Niveau de compte %d" % lvl, 34))
+	var acc := _card(UiStyle.NEON)
+	var acc_v := acc.get_child(0) as VBoxContainer
+	var acc_row := HBoxContainer.new()
+	acc_row.add_theme_constant_override("separation", 16)
+	acc_v.add_child(acc_row)
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(100, 100)
+	var bsb := UiStyle.panel(UiStyle.GREEN_DARK, UiStyle.NEON, 3, 0.35)
+	bsb.set_content_margin_all(4)
+	badge.add_theme_stylebox_override("panel", bsb)
+	acc_row.add_child(badge)
+	var bv := VBoxContainer.new()
+	bv.alignment = BoxContainer.ALIGNMENT_CENTER
+	bv.add_theme_constant_override("separation", -8)
+	badge.add_child(bv)
+	var bn := UiStyle.label("COMPTE", 16, UiStyle.MUTED, true)
+	bn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bv.add_child(bn)
+	var bl := UiStyle.label(str(lvl), 46, UiStyle.NEON, true)
+	bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bv.add_child(bl)
+	var info_v := VBoxContainer.new()
+	info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_v.alignment = BoxContainer.ALIGNMENT_CENTER
+	info_v.add_theme_constant_override("separation", 8)
+	acc_row.add_child(info_v)
+	info_v.add_child(UiStyle.label("Niveau de compte %d" % lvl, 28, Color.WHITE, true))
 	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 20)
+	UiStyle.style_bar(bar, UiStyle.XP, 20)
 	bar.max_value = Save.xp_needed(lvl)
 	bar.value = int(Save.data.account_xp)
-	_content.add_child(bar)
-	_content.add_child(_label("%d / %d XP de compte   ·   %d ferraille" % [int(Save.data.account_xp), Save.xp_needed(lvl), int(Save.data.scrap)], 26, Color(1, 1, 1, 0.75)))
-	_content.add_child(_label("Emplacements d'objets passifs : %d   ·   Relances : %d" % [Save.passive_slots(), Save.rerolls()], 24, Color(1, 1, 1, 0.6)))
+	info_v.add_child(bar)
+	info_v.add_child(UiStyle.label("%d / %d XP" % [int(Save.data.account_xp), Save.xp_needed(lvl)], 20, UiStyle.MUTED))
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 10)
+	acc_v.add_child(stats)
+	stats.add_child(_stat("ferraille", UiStyle.GOLD, "%d" % int(Save.data.scrap), "ferraille"))
+	stats.add_child(_stat("etoile", Color("4cc9ff"), "%d" % Save.passive_slots(), "objets passifs"))
+	stats.add_child(_stat("eclat", UiStyle.NEON, "%d" % Save.rerolls(), "relances"))
 
 	# Artéfacts
 	var eq := Artifacts.equipped()
@@ -78,17 +116,18 @@ func _build() -> void:
 	var names: Array[String] = []
 	for id in eq:
 		names.append(Artifacts.ARTIFACTS[id].name)
-	art.text = "Artéfacts  %d / %d\n%s" % [eq.size(), Artifacts.MAX_EQUIPPED, ", ".join(names) if not names.is_empty() else "Aucun équipé"]
-	art.custom_minimum_size = Vector2(0, 96)
-	art.add_theme_font_size_override("font_size", 26)
+	art.text = "ARTÉFACTS  %d / %d\n%s" % [eq.size(), Artifacts.MAX_EQUIPPED, ", ".join(names) if not names.is_empty() else "Aucun équipé · touche pour équiper"]
+	art.custom_minimum_size = Vector2(0, 100)
+	art.add_theme_font_size_override("font_size", 24)
+	art.add_theme_color_override("font_color", Color("e3ccff"))
 	art.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	art.focus_mode = Control.FOCUS_NONE
-	UiStyle.style_button(art, Color("b06ae8"), Color("2c2236"))
+	UiStyle.style_button(art, UiStyle.ARTIFACT, Color("140b1f"))
 	art.pressed.connect(_show_view.bind("artifacts"))
 	_content.add_child(art)
 
 	# Héros
-	_content.add_child(_section("Héros"))
+	_content.add_child(UiStyle.section("Héros"))
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)
@@ -99,41 +138,65 @@ func _build() -> void:
 	for id in Heroes.ORDER:
 		var h: Dictionary = Heroes.HEROES[id]
 		var locked := Secrets.is_hero_locked(id)
+		var selected: bool = Save.data.hero == id
 		var b := Button.new()
-		b.text = "%s\n%s" % [h.name, "Verrouillé" if locked else Upgrades.WEAPONS[h.weapon].name]
-		b.custom_minimum_size = Vector2(205, 96)
+		b.text = "%s\n%s" % [str(h.name).to_upper(), "Verrouillé" if locked else Upgrades.WEAPONS[h.weapon].name]
+		b.custom_minimum_size = Vector2(205, 104)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_theme_font_size_override("font_size", 24)
 		b.focus_mode = Control.FOCUS_NONE
-		var selected: bool = Save.data.hero == id
-		UiStyle.style_button(b, UiStyle.ACCENT if selected else Color(1, 1, 1, 0.2), Color(0.12, 0.12, 0.11) if locked else h.color.darkened(0.55))
 		if locked:
-			b.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+			UiStyle.style_button(b, UiStyle.DIM, Color(0.03, 0.04, 0.035))
+			b.add_theme_color_override("font_color", UiStyle.DIM)
+			var lock := HudIcon.make("cadenas", UiStyle.DIM, 22)
+			b.add_child(lock)
+			lock.position = Vector2(10, 10)
+		elif selected:
+			UiStyle.style_button(b, UiStyle.NEON, Color(h.color).darkened(0.6).lerp(UiStyle.GREEN_DARK, 0.4))
+			(b.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(4)
+			(b.get_theme_stylebox("normal") as StyleBoxFlat).shadow_color = Color(UiStyle.NEON, 0.4)
+			(b.get_theme_stylebox("normal") as StyleBoxFlat).shadow_size = 12
+		else:
+			UiStyle.style_button(b, Color(h.color).lightened(0.2), Color(h.color).darkened(0.72))
 		b.pressed.connect(_select_hero.bind(id))
 		grid.add_child(b)
 	var hero: Dictionary = Heroes.HEROES.get(Save.data.hero, Heroes.HEROES.leo)
-	var info := "%s, %s\nCapacité : %s\nDéfaut : %s" % [hero.name, hero.title, hero.ability, hero.defect]
+	var info_card := _card(UiStyle.LINE)
+	var iv := info_card.get_child(0) as VBoxContainer
 	if _locked_info != "":
-		info = _locked_info
-	_hero_info = _label(info, 24, Color(1, 1, 1, 0.8))
-	_hero_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_content.add_child(_hero_info)
+		var li := UiStyle.label(_locked_info, 24, UiStyle.GOLD)
+		li.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		iv.add_child(li)
+	else:
+		iv.add_child(UiStyle.label("%s · %s" % [str(hero.name).to_upper(), hero.title], 26, UiStyle.NEON, true))
+		var ab := UiStyle.label("Capacité : %s" % hero.ability, 22, UiStyle.TEXT)
+		ab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		iv.add_child(ab)
+		var de := UiStyle.label("Défaut : %s" % hero.defect, 22, UiStyle.MUTED)
+		de.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		iv.add_child(de)
+	_hero_info = iv.get_child(0) as Label
 
 	# Zone
-	_content.add_child(_section("Zone"))
+	_content.add_child(UiStyle.section("Zone"))
 	var zones := HBoxContainer.new()
 	zones.add_theme_constant_override("separation", 12)
 	_content.add_child(zones)
+	var danger := [UiStyle.NEON, UiStyle.GOLD, UiStyle.DANGER]
 	for i in ZombieTypes.ZONES.size():
 		var z: Dictionary = ZombieTypes.ZONES[i]
 		var b := Button.new()
-		b.text = "%d. %s\nPV ×%s" % [i + 1, z.name, str(z.hp_mult)]
-		b.custom_minimum_size = Vector2(205, 96)
+		b.text = "ZONE %d\n%s\nPV ×%s" % [i + 1, z.name, str(z.hp_mult)]
+		b.custom_minimum_size = Vector2(205, 120)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 24)
+		b.add_theme_font_size_override("font_size", 22)
 		b.focus_mode = Control.FOCUS_NONE
-		UiStyle.style_button(b, UiStyle.ACCENT if int(Save.data.zone) == i else Color(1, 1, 1, 0.2))
+		var zc: Color = danger[mini(i, danger.size() - 1)]
+		var sel := int(Save.data.zone) == i
+		UiStyle.style_button(b, zc if sel else Color(zc, 0.4), Color(zc, 0.16) if sel else Color(0.03, 0.05, 0.04))
+		if sel:
+			(b.get_theme_stylebox("normal") as StyleBoxFlat).set_border_width_all(4)
 		b.pressed.connect(_select_zone.bind(i))
 		zones.add_child(b)
 
@@ -141,62 +204,117 @@ func _build() -> void:
 	var zone_i := int(Save.data.zone)
 	var secrets := Secrets.zone_objectives(zone_i)
 	if not secrets.is_empty():
-		_content.add_child(_label("Secrets de la zone : %d / %d" % [Secrets.done_count(zone_i), secrets.size()], 28, Color("f2d64b")))
+		var sc := _card(Color(UiStyle.GOLD, 0.5))
+		var sv := sc.get_child(0) as VBoxContainer
+		var sh := HBoxContainer.new()
+		sh.add_theme_constant_override("separation", 10)
+		sv.add_child(sh)
+		sh.add_child(HudIcon.make("etoile", UiStyle.GOLD, 28))
+		sh.add_child(UiStyle.label("SECRETS DE LA ZONE  %d / %d" % [Secrets.done_count(zone_i), secrets.size()], 24, UiStyle.GOLD, true))
 		for d in secrets:
 			var t: String
 			if Secrets.is_done(d.key):
 				t = "Réussi · %s : %s" % [d.title, Secrets.reward_text(d.reward, d.reward_id, d.reward_amount)]
 			else:
 				t = "? " + str(d.hint)
-			var l := _label(t, 22, Color("5cc26b") if Secrets.is_done(d.key) else Color(1, 1, 1, 0.7))
+			var l := UiStyle.label(t, 21, UiStyle.NEON if Secrets.is_done(d.key) else UiStyle.TEXT)
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_content.add_child(l)
+			sv.add_child(l)
 
 	# Améliorations permanentes
-	_content.add_child(_section("Améliorations (ferraille)"))
+	_content.add_child(UiStyle.section("Améliorations", UiStyle.GOLD))
 	for id in Save.UPGRADES:
 		var u: Dictionary = Save.UPGRADES[id]
+		var card := _card(UiStyle.LINE, 12)
 		var row := HBoxContainer.new()
-		_content.add_child(row)
-		var l := _label("%s  %d/%d\n%s" % [u.name, Save.rank(id), Save.MAX_RANK, u.label], 24)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(l)
+		row.add_theme_constant_override("separation", 12)
+		card.get_child(0).add_child(row)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 4)
+		row.add_child(col)
+		col.add_child(UiStyle.label(str(u.name).to_upper(), 24, Color.WHITE, true))
+		col.add_child(UiStyle.label(str(u.label), 20, UiStyle.MUTED))
+		var pips := HBoxContainer.new()
+		pips.add_theme_constant_override("separation", 4)
+		col.add_child(pips)
+		for i in Save.MAX_RANK:
+			var pip := ColorRect.new()
+			pip.custom_minimum_size = Vector2(22, 7)
+			pip.color = UiStyle.GOLD if i < Save.rank(id) else Color(1, 1, 1, 0.12)
+			pips.add_child(pip)
 		var buy := Button.new()
-		buy.custom_minimum_size = Vector2(200, 72)
+		buy.custom_minimum_size = Vector2(190, 76)
+		buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		buy.add_theme_font_size_override("font_size", 24)
 		buy.focus_mode = Control.FOCUS_NONE
-		buy.text = "Max" if Save.rank(id) >= Save.MAX_RANK else "%d ferraille" % Save.cost(id)
+		buy.text = "MAX" if Save.rank(id) >= Save.MAX_RANK else "%d ferraille" % Save.cost(id)
 		buy.disabled = not Save.can_buy(id)
-		UiStyle.style_button(buy, Color("5cc26b"))
+		UiStyle.style_button(buy, UiStyle.GOLD, Color(0.1, 0.08, 0.02))
+		buy.add_theme_color_override("font_color", UiStyle.GOLD)
 		buy.pressed.connect(_buy.bind(id))
 		row.add_child(buy)
 
 	var play := Button.new()
-	play.text = "Partir"
-	play.custom_minimum_size = Vector2(0, 110)
-	play.add_theme_font_size_override("font_size", 44)
+	play.text = "PARTIR"
+	play.custom_minimum_size = Vector2(0, 120)
+	play.add_theme_font_size_override("font_size", 52)
 	play.focus_mode = Control.FOCUS_NONE
-	UiStyle.style_button(play, UiStyle.ACCENT, Color("5a3218"))
+	UiStyle.style_primary(play)
 	play.pressed.connect(_play)
 	_content.add_child(play)
 
 
+## Panneau sombre à coins coupés, avec un VBoxContainer dedans (premier enfant).
+func _card(border: Color, pad := 18) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb := UiStyle.panel(Color(0.02, 0.045, 0.03, 0.92), border, 2)
+	sb.set_content_margin_all(pad)
+	p.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	_content.add_child(p)
+	return p
+
+
+## Petite case « icône + valeur + légende ».
+func _stat(icon: String, color: Color, value: String, caption: String) -> Control:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := UiStyle.panel(Color(0, 0, 0, 0.45), Color(color, 0.35), 2)
+	sb.set_content_margin_all(10)
+	p.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
+	h.add_child(HudIcon.make(icon, color, 30))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -4)
+	h.add_child(v)
+	v.add_child(UiStyle.label(value, 28, color, true))
+	v.add_child(UiStyle.label(caption, 16, UiStyle.MUTED))
+	return p
+
+
 ## Écran des artéfacts : 3 emplacements, puis la liste avec l'effet et la mission de chacun.
 func _build_artifacts() -> void:
-	var title := _label("Artéfacts", 56, Color("b06ae8"))
+	var title := UiStyle.label("ARTÉFACTS", 64, UiStyle.ARTIFACT, true)
+	title.add_theme_color_override("font_outline_color", Color(UiStyle.ARTIFACT, 0.22))
+	title.add_theme_constant_override("outline_size", 16)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(title)
 	var eq := Artifacts.equipped()
 	var sub := _label("Équipés : %d / %d   ·   Débloqués : %d / %d" % [eq.size(), Artifacts.MAX_EQUIPPED,
-		Artifacts.unlocked().size(), Artifacts.ORDER.size()], 26, Color(1, 1, 1, 0.7))
+		Artifacts.unlocked().size(), Artifacts.ORDER.size()], 24, UiStyle.MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(sub)
-	var help := _label("Les artéfacts se débloquent en réussissant des missions, jamais en boutique. Touche un artéfact pour l'équiper ou le retirer.", 22, Color(1, 1, 1, 0.55))
+	var help := UiStyle.label("Les artéfacts se débloquent en réussissant des missions, jamais en boutique. Touche un artéfact pour l'équiper ou le retirer.", 20, UiStyle.DIM.lightened(0.2))
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(help)
 	if _artifact_info != "":
-		var info := _label(_artifact_info, 24, Color("ff8a7a"))
+		var info := UiStyle.label(_artifact_info, 24, UiStyle.DANGER)
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_content.add_child(info)
@@ -207,7 +325,7 @@ func _build_artifacts() -> void:
 		var equipped: bool = id in eq
 		var b := Button.new()
 		var state := "Verrouillé" if locked else ("Équipé" if equipped else "Disponible")
-		var lines := ["%s   ·   %s" % [a.name, state], str(a.effect)]
+		var lines := ["%s   ·   %s" % [str(a.name).to_upper(), state.to_upper()], str(a.effect)]
 		if locked:
 			var p := Artifacts.progress(id)
 			var mission := "Mission : " + str(a.mission.text)
@@ -222,10 +340,15 @@ func _build_artifacts() -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		var c: Color = a.color
 		if locked:
-			UiStyle.style_button(b, Color(1, 1, 1, 0.15), Color(0.12, 0.12, 0.11))
-			b.add_theme_color_override("font_color", Color(1, 1, 1, 0.5))
+			UiStyle.style_button(b, UiStyle.DIM, Color(0.03, 0.04, 0.035))
+			b.add_theme_color_override("font_color", UiStyle.MUTED.darkened(0.2))
 		else:
-			UiStyle.style_button(b, c if equipped else Color(c, 0.35), c.darkened(0.7) if equipped else Color(0.18, 0.17, 0.15))
+			UiStyle.style_button(b, c if equipped else Color(c, 0.45), c.darkened(0.75) if equipped else Color(0.03, 0.05, 0.04))
+			if equipped:
+				var sb := b.get_theme_stylebox("normal") as StyleBoxFlat
+				sb.set_border_width_all(4)
+				sb.shadow_color = Color(c, 0.4)
+				sb.shadow_size = 12
 		b.pressed.connect(_toggle_artifact.bind(id))
 		_content.add_child(b)
 
@@ -236,16 +359,16 @@ func _build_artifacts() -> void:
 		dbg.custom_minimum_size = Vector2(0, 72)
 		dbg.add_theme_font_size_override("font_size", 22)
 		dbg.focus_mode = Control.FOCUS_NONE
-		UiStyle.style_button(dbg, Color(1, 1, 1, 0.25), Color(0.1, 0.1, 0.1))
+		UiStyle.style_button(dbg, UiStyle.DIM, Color(0.03, 0.04, 0.035))
 		dbg.pressed.connect(_debug_unlock_all)
 		_content.add_child(dbg)
 
 	var back := Button.new()
-	back.text = "Retour au camp"
+	back.text = "RETOUR AU CAMP"
 	back.custom_minimum_size = Vector2(0, 100)
 	back.add_theme_font_size_override("font_size", 36)
 	back.focus_mode = Control.FOCUS_NONE
-	UiStyle.style_button(back, UiStyle.ACCENT, Color("5a3218"))
+	UiStyle.style_primary(back)
 	back.pressed.connect(_show_view.bind("camp"))
 	_content.add_child(back)
 

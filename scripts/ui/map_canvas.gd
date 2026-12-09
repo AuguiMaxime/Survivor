@@ -21,7 +21,7 @@ func _draw() -> void:
 	var offset := size * 0.5 - b.get_center() * scale
 	var to_screen := func(p: Vector2) -> Vector2: return offset + p * scale
 	draw_rect(Rect2(to_screen.call(b.position), b.size * scale), map.ground_colors[0].lightened(0.05))
-	draw_rect(Rect2(to_screen.call(b.position), b.size * scale), Color("8a8577"), false, 3.0)
+	draw_rect(Rect2(to_screen.call(b.position), b.size * scale), Color(UiStyle.NEON, 0.7), false, 3.0)
 	# Obstacles
 	for o in map.obstacles():
 		var rel := map.to_local(o.global_position)
@@ -53,6 +53,6 @@ func _draw() -> void:
 	if player:
 		var pp: Vector2 = to_screen.call(map.to_local(player.global_position))
 		var pulse := 0.5 + 0.5 * sin(_t * 6.0)
-		draw_circle(pp, 9.0 + pulse * 5.0, Color(1, 1, 1, 0.25))
-		draw_circle(pp, 8.0, Color("4aa3e8"))
+		draw_circle(pp, 9.0 + pulse * 5.0, Color(UiStyle.NEON, 0.3))
+		draw_circle(pp, 8.0, UiStyle.NEON)
 		draw_circle(pp, 8.0, Color.WHITE, false, 2.5)

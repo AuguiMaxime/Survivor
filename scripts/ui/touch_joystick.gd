@@ -76,6 +76,8 @@ func _draw() -> void:
 	var d := _knob - _origin
 	if d.length() > base_radius:
 		d = d.normalized() * base_radius
-	draw_circle(_origin, base_radius, Color(1, 1, 1, 0.10))
-	draw_arc(_origin, base_radius, 0.0, TAU, 48, Color(1, 1, 1, 0.35), 3.0)
-	draw_circle(_origin + d, knob_radius, Color(1, 1, 1, 0.40))
+	draw_circle(_origin, base_radius, Color(0, 0.05, 0.02, 0.35))
+	draw_arc(_origin, base_radius, 0.0, TAU, 48, Color(UiStyle.NEON, 0.55), 3.0, true)
+	draw_arc(_origin, base_radius - 10.0, 0.0, TAU, 48, Color(UiStyle.NEON, 0.15), 2.0, true)
+	draw_circle(_origin + d, knob_radius, Color(UiStyle.GREEN, 0.55))
+	draw_arc(_origin + d, knob_radius, 0.0, TAU, 32, UiStyle.NEON, 3.0, true)

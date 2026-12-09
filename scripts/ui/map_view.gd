@@ -18,7 +18,7 @@ func open(map: GameMap, player: Node2D) -> void:
 	close()
 	var portrait := UiStyle.is_portrait(self.get_parent())
 	_dim = ColorRect.new()
-	_dim.color = Color(0.07, 0.07, 0.06, 0.96)
+	_dim.color = Color(UiStyle.BG, 0.97)
 	add_child(_dim)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
@@ -37,7 +37,8 @@ func open(map: GameMap, player: Node2D) -> void:
 	for o in objectives:
 		done += int(o.done)
 	var title := Label.new()
-	title.text = "%s · secrets %d/%d" % [map.map_name, done, objectives.size()]
+	title.text = "%s  ·  SECRETS %d/%d" % [str(map.map_name).to_upper(), done, objectives.size()]
+	title.add_theme_font_override("font", UiStyle.bold_font())
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 40)
 	title.add_theme_color_override("font_color", UiStyle.ACCENT)
@@ -76,7 +77,8 @@ func open(map: GameMap, player: Node2D) -> void:
 	close_btn.text = "Fermer"
 	close_btn.custom_minimum_size = Vector2(0, 84)
 	close_btn.focus_mode = Control.FOCUS_NONE
-	UiStyle.style_button(close_btn)
+	UiStyle.style_primary(close_btn)
+	close_btn.text = "FERMER"
 	close_btn.pressed.connect(func() -> void:
 		close()
 		closed.emit())
@@ -86,7 +88,7 @@ func open(map: GameMap, player: Node2D) -> void:
 
 func _entry(n: int, o: SecretObjective, map: GameMap) -> Control:
 	var panel := PanelContainer.new()
-	var sb := UiStyle.panel(Color(0.12, 0.12, 0.1, 0.95), Color("5cc26b") if o.done else Color(SecretObjective.KIND_COLORS[o.kind], 0.6))
+	var sb := UiStyle.panel(Color(0.02, 0.045, 0.03, 0.95), Color(UiStyle.NEON) if o.done else Color(SecretObjective.KIND_COLORS[o.kind], 0.6))
 	sb.set_content_margin_all(14)
 	panel.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()

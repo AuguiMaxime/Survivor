@@ -76,12 +76,17 @@ func _ready() -> void:
 	zone = ZombieTypes.ZONES[zone_index]
 	_load_map()
 	_prewarm_zombie_art()
+	# Ambiance noire et verte sur le monde (pas sur le HUD) : un simple filtre de couleur, gratuit.
+	var tint := CanvasModulate.new()
+	tint.color = Color(0.62, 0.72, 0.66)
+	add_child(tint)
 	var hero := hero_override if hero_override != "" else str(Save.data.hero)
 	if not Heroes.HEROES.has(hero) or (hero_override == "" and Secrets.is_hero_locked(hero)):
 		hero = "leo"
 	player.joystick = joystick
 	player.autopilot = autoplay
 	player.xp_changed.connect(hud.set_xp)
+	player.hp_changed.connect(hud.set_hp)
 	player.leveled_up.connect(_on_player_leveled_up)
 	player.died.connect(_on_player_died)
 	player.start(projectiles_root, hero)
