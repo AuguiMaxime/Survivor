@@ -19,6 +19,9 @@ func _stats() -> Dictionary:
 		s.damage += 8.0
 		s.cooldown = 6.5
 	s.bounces += player.extra_bounces
+	s.radius *= player.area_mult
+	if player.has_synergy("atelier"):
+		s.damage *= 1.3
 	return s
 
 
@@ -33,13 +36,27 @@ func fire() -> bool:
 	if near:
 		base = (near.global_position - player.global_position).normalized()
 	for i in s.count:
-		var disc := SawDisc.new()
-		disc.weapon = self
-		disc.global_position = player.global_position
-		disc.velocity = base.rotated(TAU * i / s.count + randf_range(-0.2, 0.2)) * s.speed
-		disc.damage = scaled_damage(s.damage)
-		disc.bounces = s.bounces
-		disc.radius = s.radius
-		disc.lifetime = s.lifetime
-		projectiles_root.add_child(disc)
+		_spawn_disc(s, player.global_position, base.rotated(TAU * i / s.count + randf_range(-0.2, 0.2)))
+	Sfx.play("swing", 1.5)
 	return true
+
+
+## Disque supplémentaire (synergie « Atelier ambulant » : lancé par la clé à molette).
+func launch_disc(from: Vector2, dir: Vector2) -> void:
+	var s := _stats()
+	s.bounces = mini(s.bounces, 3)
+	s.lifetime = minf(s.lifetime, 3.0)
+	_spawn_disc(s, from, dir)
+
+
+func _spawn_disc(s: Dictionary, from: Vector2, dir: Vector2) -> void:
+	var disc := SawDisc.new()
+	disc.weapon = self
+	disc.global_position = from
+	disc.velocity = dir * s.speed
+	disc.damage = scaled_damage(s.damage)
+	disc.bounces = s.bounces
+	disc.radius = s.radius
+	disc.lifetime = s.lifetime
+	disc.plasma = player.has_synergy("scie_plasma")
+	projectiles_root.add_child(disc)

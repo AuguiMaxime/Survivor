@@ -35,15 +35,16 @@ func fire() -> bool:
 		return false
 	var s := _stats()
 	var base_dir := (target.global_position - player.global_position).normalized()
+	var incendiary := player.has_synergy("incendiaire")
+	var col := Color("ffb347") if is_ultimate() else (Color("ff7b3a") if incendiary else Color("ffe08a"))
 	for i in s.count:
 		var offset: float = (i - (s.count - 1) / 2.0) * SPREAD
-		var bullet: Bullet = BULLET_SCENE.instantiate()
-		bullet.global_position = player.global_position + base_dir * 20.0
-		bullet.direction = base_dir.rotated(offset)
-		bullet.damage = scaled_damage(s.damage)
-		bullet.pierce = s.pierce
-		bullet.source = id
-		if is_ultimate():
-			bullet.color = Color("ffb347")
+		var bullet := Pool.acquire("bullet") as Bullet
+		if bullet == null:
+			bullet = BULLET_SCENE.instantiate()
+		bullet.launch(player.global_position + base_dir * 20.0, base_dir.rotated(offset), scaled_damage(s.damage), s.pierce, id, col)
+		if incendiary:
+			bullet.ignite_dps = scaled_damage(s.damage) * 0.4
 		projectiles_root.add_child(bullet)
+	Sfx.play("shot")
 	return true

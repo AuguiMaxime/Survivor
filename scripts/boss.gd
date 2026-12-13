@@ -55,6 +55,8 @@ func _physics_process(delta: float) -> void:
 		if boss_id == "gros":
 			speed *= 1.5
 	_state_t += delta
+	if burn_t > 0.0 or haste_t > 0.0:
+		_update_status(delta)
 	match _state:
 		"chase":
 			var desired := _dir * speed
@@ -161,6 +163,8 @@ func _execute_attack() -> void:
 			if t.contains(player.global_position, 14.0):
 				player.take_damage(damage * 2.0)
 			_shockwave_fx(160.0)
+			Juice.shake(0.35)
+			Sfx.play("explosion", 0.7)
 		"spit_fan":
 			var n := 9 if _enraged else 5
 			for i in n:

@@ -39,6 +39,16 @@ var weapons: Dictionary = {} # id -> Weapon
 var passives: Dictionary = {} # id -> niveau
 var facing := Vector2.RIGHT
 var is_dead := false
+## Coups critiques (dégâts ×crit_mult), taille des zones, cadence (multiplie les temps de recharge).
+var crit_chance := 0.03
+var crit_mult := 2.0
+var area_mult := 1.0
+var fire_rate_mult := 1.0
+var synergies: Dictionary = {} # id -> true
+var revives := 0
+
+const INVULN_TIME := 0.3 # courte invulnérabilité après un coup : la horde ne « fond » pas sur toi
+var _invuln := 0.0
 
 var _hurt_flash := 0.0
 var _time := 0.0
@@ -70,7 +80,12 @@ func start(projectiles_root: Node2D, hero: String) -> void:
 	speed_mult = float(h.get("speed_mult", 1.0)) * (1.0 + Save.bonus("speed"))
 	damage_mult = float(h.get("damage_mult", 1.0)) * (1.0 + Save.bonus("damage"))
 	xp_mult = float(h.get("xp_mult", 1.0))
-	regen = float(h.get("regen", 0.0))
+	regen = float(h.get("regen", 0.0)) + Save.bonus("regen")
+	armor = Save.bonus("armor")
+	fire_rate_mult = 1.0 - Save.bonus("cooldown")
+	crit_chance += Save.bonus("crit")
+	xp_mult *= 1.0 + Save.bonus("growth")
+	revives = Save.rank("revive")
 	extra_bounces = int(h.get("extra_bounces", 0))
 	passive_slots = Save.passive_slots()
 	set_pickup_radius(BASE_PICKUP_RADIUS * (1.0 + Save.bonus("magnet")))
@@ -99,6 +114,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if _hurt_flash > 0.0:
 		_hurt_flash -= delta
+	if _invuln > 0.0:
+		_invuln -= delta
 	if regen > 0.0 and hp < max_hp:
 		heal(regen * delta)
 	_update_hero_ability(delta)
@@ -113,7 +130,7 @@ func _update_hero_ability(delta: float) -> void:
 			mult = 0.5
 	if artifacts:
 		mult *= artifacts.cooldown_mult()
-	cooldown_mult = mult
+	cooldown_mult = mult * fire_rate_mult
 
 
 ## Bruno : un coup qui touche 5 zombies ou plus soigne.
@@ -174,18 +191,52 @@ func _autopilot_input() -> Vector2:
 
 
 func take_damage(amount: float) -> void:
-	if is_dead:
+	if is_dead or _invuln > 0.0:
 		return
 	if artifacts and artifacts.absorb_hit():
 		_hurt_flash = 0.0
+		_invuln = INVULN_TIME
+		Sfx.play("click", 0.6)
 		return
-	hp -= maxf(amount - armor, 1.0)
+	var dmg := maxf(amount - armor, 1.0)
+	hp -= dmg
 	_hurt_flash = 0.15
+	_invuln = INVULN_TIME
+	Sfx.play("hurt")
+	Juice.shake(clampf(0.25 + dmg / max_hp * 2.0, 0.25, 0.7))
+	Juice.vibrate(35)
+	Fx.text(global_position + Vector2(0, -30), "-%d" % ceili(dmg), Color("ff4d5e"), 28)
 	hp_changed.emit(maxf(hp, 0.0), max_hp)
 	if hp <= 0.0:
+		if revives > 0:
+			_revive()
+			return
 		is_dead = true
 		velocity = Vector2.ZERO
 		died.emit()
+
+
+## Seconde chance : revit avec la moitié des PV et repousse violemment la horde.
+func _revive() -> void:
+	revives -= 1
+	hp = max_hp * 0.5
+	_invuln = 2.0
+	hp_changed.emit(hp, max_hp)
+	shockwave(320.0, 900.0, 0.0)
+	Fx.text(global_position + Vector2(0, -50), "SECONDE CHANCE", Color("ffd23f"), 34)
+	Juice.hitstop(0.12)
+
+
+## Onde qui repousse (et blesse si damage > 0) les zombies proches : montée de niveau, résurrection.
+func shockwave(radius: float, force: float, damage: float) -> void:
+	for z in Horde.in_radius(self, global_position, radius):
+		var d := z.global_position - global_position
+		if damage > 0.0:
+			z.last_hit_by = "onde"
+			z.take_damage(damage, d.normalized(), force)
+		else:
+			z.push(d.normalized() * force * (1.0 - d.length() / radius * 0.5))
+	Fx.ring(global_position, radius, Color(UiStyle.NEON, 0.9), 0.45, 10.0)
 
 
 func heal(amount: float) -> void:
@@ -199,6 +250,8 @@ func add_xp(amount: float) -> void:
 		xp -= xp_needed
 		level += 1
 		xp_needed = roundf(xp_needed * XP_GROWTH + 1.0)
+		Sfx.play("levelup")
+		shockwave(230.0, 700.0, 0.0)
 		leveled_up.emit()
 	xp_changed.emit(xp, xp_needed, level)
 
@@ -231,6 +284,26 @@ func apply_upgrade(choice: Dictionary) -> void:
 					speed_mult += 0.1
 				"damage":
 					damage_mult += 0.1
+				"cooldown":
+					fire_rate_mult *= 0.92
+				"area":
+					area_mult += 0.1
+				"crit":
+					crit_chance += 0.06
+				"armor":
+					armor += 1.0
+				"magnet":
+					set_pickup_radius(pickup_radius * 1.3)
+				"regen":
+					regen += 0.3
+				"growth":
+					xp_mult *= 1.08
+		"synergy":
+			synergies[choice.id] = true
+			match choice.id:
+				"precision":
+					crit_chance += 0.15
+					crit_mult = 3.0
 		"heal":
 			heal(40.0)
 
@@ -245,7 +318,14 @@ func _on_pickup_area_entered(area: Area2D) -> void:
 		(area as XpGem).attract(self)
 
 
+func has_synergy(id: String) -> bool:
+	return synergies.has(id)
+
+
 func _draw() -> void:
+	# Clignote pendant l'invulnérabilité.
+	if _invuln > 0.0 and fmod(_invuln, 0.12) < 0.05 and _hurt_flash <= 0.0:
+		return
 	var body_color := Color("d9b38c") if _hurt_flash <= 0.0 else Color(1, 0.35, 0.3)
 	# Ombre
 	AtlasArt.disc(self, Vector2(0, 6), 18.0, Color(0, 0, 0, 0.25))

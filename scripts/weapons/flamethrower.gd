@@ -25,6 +25,9 @@ func _stats() -> Dictionary:
 		s.angle = deg_to_rad(110.0)
 		s.range *= 1.3
 		s.damage += 3.0
+	s.range *= player.area_mult
+	if player.has_synergy("gregeois"):
+		s.range *= 1.2
 	return s
 
 
@@ -41,10 +44,13 @@ func fire() -> bool:
 	_firing = true
 	_dir = (near.global_position - player.global_position).normalized()
 	var dmg := scaled_damage(s.damage)
+	var sets_fire := player.has_synergy("gregeois")
 	for z in zombies_in_radius(player.global_position, s.range):
 		var to_z := z.global_position - player.global_position
 		if to_z.length() < 30.0 or absf(_dir.angle_to(to_z)) <= s.angle / 2.0:
 			hit(z, dmg)
+			if sets_fire:
+				z.ignite(dmg, 1.5, id)
 	if is_ultimate():
 		_puddle_t -= s.tick
 		if _puddle_t <= 0.0:

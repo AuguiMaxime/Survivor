@@ -213,6 +213,16 @@ static func _shapes(type_id: String, behavior: String, r: float, c: Color, elite
 		s.append(["c", -side * r * 0.3 - f * 5.0, r * 0.2, Color("c7d36b")])
 	if behavior == "spitter":
 		s.append(["c", f * r * 0.7, r * 0.3, Color("9be07a")])
+	if behavior == "screamer":
+		# Bouche grande ouverte
+		s.append(["c", f * r * 0.62, r * 0.38, Color("2a0c10")])
+		s.append(["c", f * r * 0.7, r * 0.22, Color("c23a4a")])
+	if type_id == "blinde":
+		# Plaques de blindage et visière
+		s.append(["r", Vector2.ZERO, r * 0.78, 4.0, Color("aab3b8")])
+		s.append(["s", -side * r * 0.5 + f * r * 0.35, side * r * 0.5 + f * r * 0.35, 3.0, Color("2b3034")])
+		for k in 4:
+			s.append(["c", Vector2.RIGHT.rotated(PI / 4.0 + k * PI / 2.0) * r * 0.78, 2.6, Color("dfe5ea")])
 	var e := f * r * 0.45
 	s.append(["c", e + side * r * 0.3, 3.4, Color(eye, 0.35)])
 	s.append(["c", e - side * r * 0.3, 3.4, Color(eye, 0.35)])

@@ -18,6 +18,31 @@ On se déplace, les armes tirent seules, on tue des zombies en masse pour gagner
 - **Fusion des éclats d'XP** : au-delà de 60 éclats au sol, ceux qui sont au moins 6 dans un carré de 140 px fusionnent en un seul éclat qui vaut leur somme (vert, rouge puis violet selon la valeur). Jamais plus de 250 éclats au sol : au-delà, la fusion s'élargit. Réglages en tête de `scripts/main.gd`.
 - Joystick tactile flottant, portrait et paysage à la même échelle, pause automatique en arrière-plan.
 
+### Nouveautés 0.3.0 (game feel, profondeur, optimisation)
+
+- **Game feel** : secousses de caméra (`ShakeCamera`), micro-arrêts sur les morts de boss, vibrations Android
+  (permission VIBRATE), chiffres de dégâts et **coups critiques** (×2, jaunes), éclaboussures au sol, gerbes de
+  particules, onde de recul à chaque montée de niveau, courte invulnérabilité après un coup (clignotement).
+  Tout passe par `scripts/core/fx.gd` (un seul nœud dessine tous les effets) et `scripts/core/juice.gd`.
+- **Sons et musique synthétisés en code** (`scripts/core/sfx.gd`) : aucun fichier sous licence, mis en cache
+  dans `user://`. La musique est calculée dans un fil à part au premier lancement.
+- **Réglages** (pause et camp) : sons, musique, vibrations, secousses, chiffres de dégâts.
+- **7 nouveaux objets passifs** : Gâchette facile (cadence), Gros calibre (taille des zones), Œil de lynx
+  (critiques), Gilet en kevlar (armure), Aimant de frigo, Bandages (régénération), Instinct (XP).
+- **7 synergies** : deux attaques au niveau 4 font apparaître une carte rose « Synergie » (Balles incendiaires,
+  Atelier ambulant, Arc électrique, Feu grégeois, Tir de précision, Scie à plasma, Cocktail explosif).
+  Données dans `Upgrades.SYNERGIES`. Les zombies peuvent maintenant **brûler**.
+- **2 nouveaux zombies** : Blindé (encaisse 40 % de moins, ne recule pas) et Hurleur (son cri fait accélérer la horde).
+- **Événements tournants** chaque minute : encerclement, ruée (une ligne de coureurs traverse l'écran),
+  ravitaillement largué, groupe d'élites (`ZombieTypes.EVENTS`).
+- **Bonus au sol** (`scripts/pickup.gd`) : trousse, aimant, bombe, chrono (gèle la horde 5 s), ferraille,
+  caisse (une carte de niveau en plus). Lâchés par les élites (35 %), rarement par les autres, et par le ravitaillement.
+- **Méta-progression** : 7 nouvelles améliorations au camp (armure, récupération, cadence, précision,
+  croissance, récupérateur, seconde chance) et **niveaux de Menace** 1 à 5 par zone, débloqués en battant
+  le boss (+25 % PV, +15 % d'apparitions, +20 % de ferraille et d'XP de compte par niveau).
+- **Écran de fin** : dégâts infligés par attaque. La pause rappelle les attaques et synergies en cours.
+- Test : `godot --headless --fixed-fps 60 --script res://tests/systemes_test.gd`.
+
 Les graphismes sont dessinés en code (formes simples) en attendant les vrais assets.
 
 ### Style visuel (noir et vert)
@@ -36,7 +61,15 @@ Le thème global `ui/theme.tres` est généré depuis `UiStyle.build_theme()` :
 - Les zombies ne se bousculent plus par le moteur physique : `Main.update_separation()` les écarte (grille, O(n)).
 - Les armes trouvent leurs cibles par des requêtes physiques natives (`scripts/core/horde.gd`).
 - Le sol est dessiné une fois, en blocs ; 60 images/s maximum (écrans 120 Hz) ; 3 pas de physique max par image.
+- **Réserve d'objets** (`scripts/core/pool.gd`) : les zombies, éclats d'XP et balles morts sont réutilisés au
+  lieu d'être recréés (plus d'à-coups pendant les vagues).
+- Les zombies loin de tout obstacle avancent **sans le moteur physique** (grille « près d'un obstacle » calculée
+  une fois par `GameMap`), et ceux hors de l'écran ne sont mis à jour qu'**une image sur deux**.
+- Les teintes et éclats blancs des zombies sont posés sur le zombie entier (ombre comprise) : changer la couleur
+  du seul sprite cassait le regroupement des appels de dessin (×5 quand un Hurleur crie).
+- Les chiffres de dégâts utilisent une seule taille de police et une ombre plutôt qu'un contour (une seule texture).
 - Banc d'essai : `godot --headless --fixed-fps 60 --script res://tests/perf_test.gd -- 30 400`
+  (options : `sansarmes`, `sansfx`, `sanssons`, `sanschiffres`)
   (400 zombies, 6 armes ultimes). Sur PC : 10,7 → 4 ms de CPU par image ; rendu logiciel 79 → 36 ms.
 
 ### Raccourcis de développement (éditeur seulement)

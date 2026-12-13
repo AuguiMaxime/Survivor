@@ -87,6 +87,8 @@ static func card_kind(choice: Dictionary) -> Array:
 		return [UiStyle.NEON, "ATTAQUE"]
 	if choice.type == "passive":
 		return [Color("4cc9ff"), "OBJET"]
+	if choice.type == "synergy":
+		return [Color("ff5fd2"), "SYNERGIE"]
 	return [UiStyle.HP, "SOIN"]
 
 
@@ -114,7 +116,7 @@ func _make_card(choice: Dictionary) -> Button:
 	v.add_child(head)
 	head.add_child(UiStyle.tag(kind[1], c))
 	var title := Upgrades.title_of(choice)
-	if choice.type != "heal" and choice.level > 1 and choice.level < Upgrades.ULTIMATE_LEVEL:
+	if choice.type in ["weapon", "passive"] and choice.level > 1 and choice.level < Upgrades.ULTIMATE_LEVEL:
 		title = title.get_slice("  niv.", 0)
 	var t := UiStyle.label(title, 30, Color.WHITE, true)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -124,7 +126,7 @@ func _make_card(choice: Dictionary) -> Button:
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(d)
-	if choice.type != "heal":
+	if choice.type in ["weapon", "passive"]:
 		var max_lvl := Upgrades.WEAPON_MAX_LEVEL if choice.type == "weapon" else Upgrades.PASSIVE_MAX_LEVEL
 		var pips := HBoxContainer.new()
 		pips.mouse_filter = Control.MOUSE_FILTER_IGNORE

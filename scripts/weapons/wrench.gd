@@ -24,6 +24,7 @@ func _stats() -> Dictionary:
 	if level >= 8:
 		s.damage += 12.0
 		s.knockback *= 2.0
+	s.range *= player.area_mult
 	return s
 
 
@@ -41,11 +42,20 @@ func fire() -> bool:
 		dir = (near.global_position - player.global_position).normalized()
 	var hits := 0
 	var dmg := scaled_damage(s.damage)
+	var cocktail := player.has_synergy("cocktail")
 	for z in zombies_in_radius(player.global_position, s.range):
 		var to_z := z.global_position - player.global_position
 		if to_z.length() < 30.0 or absf(dir.angle_to(to_z)) <= s.arc / 2.0:
 			hit(z, dmg, to_z.normalized(), s.knockback)
+			if cocktail and randf() < 0.25:
+				z.ignite(dmg * 0.5, 3.0, id)
 			hits += 1
+	Sfx.play("swing")
+	if hits > 0:
+		Juice.shake(0.05)
+	# Synergie « Atelier ambulant » : chaque coup lance un disque de scie.
+	if player.has_synergy("atelier") and player.weapons.has("saw"):
+		player.weapons["saw"].launch_disc(player.global_position, dir)
 	_swing_t = SWING_TIME
 	_swing_dir = dir
 	_swing_stats = s

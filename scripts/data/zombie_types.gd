@@ -16,19 +16,32 @@ const TYPES := {
 		"color": Color("7a5a44"), "behavior": "walker", "pack": 6},
 	"cracheur": {"name": "Cracheur", "hp": 15.0, "speed": 50.0, "damage": 6.0, "radius": 15.0, "xp": 5,
 		"color": Color("5f8f7a"), "behavior": "spitter"},
+	# Blindé : lent, encaisse 40 % de dégâts en moins et ne recule presque pas.
+	"blinde": {"name": "Blindé", "hp": 70.0, "speed": 30.0, "damage": 10.0, "radius": 21.0, "xp": 8,
+		"color": Color("6b7378"), "behavior": "walker", "armor": 0.4},
+	# Hurleur : son cri fait accélérer les zombies autour de lui. À tuer en priorité.
+	"hurleur": {"name": "Hurleur", "hp": 22.0, "speed": 42.0, "damage": 6.0, "radius": 16.0, "xp": 5,
+		"color": Color("8a5f6e"), "behavior": "screamer"},
 }
+
+## Événements, un par minute, dans cet ordre (puis on recommence) :
+## ring = encerclement, rush = ruée de coureurs qui traverse l'écran, supply = ravitaillement largué,
+## elites = groupe d'élites.
+const EVENTS := ["ring", "rush", "supply", "elites"]
 
 ## Chaque zone a sa carte (res://maps/, à modifier dans l'éditeur Godot),
 ## multiplie les PV et ajoute des zombies plus durs, à partir d'une minute donnée.
 const ZONES := [
 	{"name": "Banlieue", "map": "res://maps/banlieue.tscn", "hp_mult": 1.0, "elite_chance": 0.0,
-		"types": {"rodeur": 0.0, "coureur": 120.0, "gonfle": 240.0},
+		"types": {"rodeur": 0.0, "coureur": 120.0, "gonfle": 240.0, "hurleur": 360.0, "blinde": 480.0},
 		"mini_bosses": ["gros", "cracheuse"], "boss": "boucher"},
 	{"name": "Autoroute", "map": "res://maps/autoroute.tscn", "hp_mult": 1.8, "elite_chance": 0.05,
-		"types": {"rodeur": 0.0, "coureur": 60.0, "chien": 120.0, "gonfle": 180.0, "cracheur": 240.0},
+		"types": {"rodeur": 0.0, "coureur": 60.0, "chien": 120.0, "gonfle": 180.0, "cracheur": 240.0,
+			"hurleur": 240.0, "blinde": 300.0},
 		"mini_bosses": ["gros", "cracheuse"], "boss": "boucher"},
 	{"name": "Hôpital", "map": "res://maps/hopital.tscn", "hp_mult": 3.0, "elite_chance": 0.08,
-		"types": {"rodeur": 0.0, "coureur": 0.0, "chien": 60.0, "cracheur": 120.0, "gonfle": 120.0},
+		"types": {"rodeur": 0.0, "coureur": 0.0, "chien": 60.0, "cracheur": 120.0, "gonfle": 120.0,
+			"hurleur": 90.0, "blinde": 180.0},
 		"mini_bosses": ["gros", "cracheuse"], "boss": "boucher"},
 ]
 

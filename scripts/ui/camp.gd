@@ -17,6 +17,7 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(_adapt_to_orientation)
 	_adapt_to_orientation()
 	_build()
+	Sfx.music(true)
 
 
 func _adapt_to_orientation() -> void:
@@ -200,8 +201,11 @@ func _build() -> void:
 		b.pressed.connect(_select_zone.bind(i))
 		zones.add_child(b)
 
-	# Objectifs secrets de la zone choisie : indices, ou titre et récompense une fois réussis.
+	# Menace : difficulté choisie, débloquée en battant le boss de la zone.
 	var zone_i := int(Save.data.zone)
+	_build_menace(zone_i)
+
+	# Objectifs secrets de la zone choisie : indices, ou titre et récompense une fois réussis.
 	var secrets := Secrets.zone_objectives(zone_i)
 	if not secrets.is_empty():
 		var sc := _card(Color(UiStyle.GOLD, 0.5))
@@ -222,38 +226,64 @@ func _build() -> void:
 			sv.add_child(l)
 
 	# Améliorations permanentes
+	# Deux colonnes de cartes compactes : nom, effet, rangs, bouton d'achat.
 	_content.add_child(UiStyle.section("Améliorations", UiStyle.GOLD))
+	var ugrid := GridContainer.new()
+	ugrid.columns = 2
+	ugrid.add_theme_constant_override("h_separation", 12)
+	ugrid.add_theme_constant_override("v_separation", 12)
+	_content.add_child(ugrid)
 	for id in Save.UPGRADES:
 		var u: Dictionary = Save.UPGRADES[id]
-		var card := _card(UiStyle.LINE, 12)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		card.get_child(0).add_child(row)
+		var maxed := Save.rank(id) >= Save.max_rank(id)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var csb := UiStyle.panel(Color(0.02, 0.045, 0.03, 0.92), Color(UiStyle.GOLD, 0.45) if maxed else UiStyle.LINE, 2)
+		csb.set_content_margin_all(12)
+		card.add_theme_stylebox_override("panel", csb)
+		ugrid.add_child(card)
 		var col := VBoxContainer.new()
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_theme_constant_override("separation", 4)
-		row.add_child(col)
-		col.add_child(UiStyle.label(str(u.name).to_upper(), 24, Color.WHITE, true))
-		col.add_child(UiStyle.label(str(u.label), 20, UiStyle.MUTED))
+		col.add_theme_constant_override("separation", 6)
+		card.add_child(col)
+		col.add_child(UiStyle.label(str(u.name).to_upper(), 22, Color.WHITE, true))
+		var lab := UiStyle.label(str(u.label), 17, UiStyle.MUTED)
+		lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lab.custom_minimum_size = Vector2(300, 0)
+		col.add_child(lab)
 		var pips := HBoxContainer.new()
-		pips.add_theme_constant_override("separation", 4)
+		pips.add_theme_constant_override("separation", 3)
 		col.add_child(pips)
-		for i in Save.MAX_RANK:
+		for i in Save.max_rank(id):
 			var pip := ColorRect.new()
-			pip.custom_minimum_size = Vector2(22, 7)
+			pip.custom_minimum_size = Vector2(minf(26.0, 280.0 / Save.max_rank(id) - 3.0), 7)
 			pip.color = UiStyle.GOLD if i < Save.rank(id) else Color(1, 1, 1, 0.12)
 			pips.add_child(pip)
 		var buy := Button.new()
-		buy.custom_minimum_size = Vector2(190, 76)
-		buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		buy.add_theme_font_size_override("font_size", 24)
+		buy.custom_minimum_size = Vector2(0, 58)
+		buy.add_theme_font_size_override("font_size", 21)
 		buy.focus_mode = Control.FOCUS_NONE
-		buy.text = "MAX" if Save.rank(id) >= Save.MAX_RANK else "%d ferraille" % Save.cost(id)
+		buy.text = "MAX" if maxed else "%d ferraille" % Save.cost(id)
 		buy.disabled = not Save.can_buy(id)
 		UiStyle.style_button(buy, UiStyle.GOLD, Color(0.1, 0.08, 0.02))
 		buy.add_theme_color_override("font_color", UiStyle.GOLD)
 		buy.pressed.connect(_buy.bind(id))
-		row.add_child(buy)
+		col.add_child(buy)
+
+	# Réglages rapides
+	var settings := HBoxContainer.new()
+	settings.add_theme_constant_override("separation", 10)
+	_content.add_child(settings)
+	for key in [["sfx", "Sons"], ["music", "Musique"], ["vibration", "Vibrations"]]:
+		var on := Save.setting(key[0])
+		var sb := Button.new()
+		sb.text = "%s : %s" % [key[1], "oui" if on else "non"]
+		sb.custom_minimum_size = Vector2(0, 60)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sb.add_theme_font_size_override("font_size", 20)
+		sb.focus_mode = Control.FOCUS_NONE
+		UiStyle.style_button(sb, UiStyle.NEON if on else UiStyle.DIM, Color(0.02, 0.05, 0.035))
+		sb.pressed.connect(_toggle_setting.bind(key[0]))
+		settings.add_child(sb)
 
 	var play := Button.new()
 	play.text = "PARTIR"
@@ -440,7 +470,53 @@ func _select_zone(i: int) -> void:
 
 func _buy(id: String) -> void:
 	if Save.buy(id):
+		Sfx.play("pickup")
 		_build()
+
+
+func _toggle_setting(key: String) -> void:
+	Save.set_setting(key, not Save.setting(key))
+	if key == "music":
+		Sfx.music(Save.setting("music"))
+	Sfx.play("click")
+	_build()
+
+
+## Sélecteur de Menace (si au moins le niveau 1 est débloqué pour cette zone).
+func _build_menace(zone_i: int) -> void:
+	var unlocked := Save.menace_unlocked(zone_i)
+	if unlocked <= 0:
+		var hint := UiStyle.label("Bats le boss de cette zone pour débloquer la Menace (plus dur, plus de récompenses).", 19, UiStyle.DIM.lightened(0.25))
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_content.add_child(hint)
+		return
+	var cur := Save.menace(zone_i)
+	var card := _card(Color(UiStyle.DANGER, 0.6), 14)
+	var v := card.get_child(0) as VBoxContainer
+	v.add_child(UiStyle.label("MENACE %d" % cur, 26, UiStyle.DANGER, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	for m in unlocked + 1:
+		var b := Button.new()
+		b.text = str(m)
+		b.custom_minimum_size = Vector2(70, 60)
+		b.add_theme_font_size_override("font_size", 26)
+		b.focus_mode = Control.FOCUS_NONE
+		var sel := m == cur
+		UiStyle.style_button(b, UiStyle.DANGER if sel else Color(UiStyle.DANGER, 0.4), Color(UiStyle.DANGER, 0.2) if sel else Color(0.04, 0.02, 0.02))
+		b.pressed.connect(_select_menace.bind(m))
+		row.add_child(b)
+	var d := UiStyle.label("Zombies +%d %% PV, +%d %% d'apparitions · ferraille et XP de compte +%d %%" % [25 * cur, 15 * cur, 20 * cur] if cur > 0 else "Difficulté normale.", 19, UiStyle.MUTED)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(d)
+
+
+func _select_menace(m: int) -> void:
+	Save.data.menace_sel = m
+	Save.save_data()
+	Sfx.play("click")
+	_build()
 
 
 func _play() -> void:

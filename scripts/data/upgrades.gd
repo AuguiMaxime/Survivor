@@ -73,6 +73,33 @@ const PASSIVES := {
 	"max_hp": {"name": "Cuir épais", "desc": "+20 PV max, et soigne 20 PV."},
 	"speed": {"name": "Baskets de course", "desc": "+10 % de vitesse."},
 	"damage": {"name": "Rage", "desc": "+10 % de dégâts pour toutes les attaques."},
+	"cooldown": {"name": "Gâchette facile", "desc": "-8 % de temps de recharge pour toutes les attaques."},
+	"area": {"name": "Gros calibre", "desc": "+10 % de taille et de portée des zones, arcs, flammes et disques."},
+	"crit": {"name": "Œil de lynx", "desc": "+6 % de chances de coup critique (dégâts ×2)."},
+	"armor": {"name": "Gilet en kevlar", "desc": "+1 armure : chaque coup reçu fait 1 dégât de moins."},
+	"magnet": {"name": "Aimant de frigo", "desc": "+30 % de rayon d'attraction des éclats."},
+	"regen": {"name": "Bandages", "desc": "+0,3 PV par seconde."},
+	"growth": {"name": "Instinct", "desc": "+8 % d'XP gagnée."},
+}
+
+## Synergies : deux attaques possédées, chacune au moins au niveau SYNERGY_LEVEL, débloquent une carte
+## spéciale qui les fait travailler ensemble. Une seule fois par partie et par synergie.
+const SYNERGY_LEVEL := 4
+const SYNERGIES := {
+	"incendiaire": {"name": "Balles incendiaires", "needs": ["pistol", "flamethrower"],
+		"desc": "Les balles enflamment les zombies : 40 % de leurs dégâts par seconde pendant 3 s."},
+	"atelier": {"name": "Atelier ambulant", "needs": ["wrench", "saw"],
+		"desc": "Chaque coup de clé lance un disque de scie. Disques +30 % de dégâts."},
+	"arc": {"name": "Arc électrique", "needs": ["laser", "pulse"],
+		"desc": "Chaque pulsation foudroie jusqu'à 5 zombies hors de sa zone."},
+	"gregeois": {"name": "Feu grégeois", "needs": ["molotov", "flamethrower"],
+		"desc": "Les zombies qui meurent en brûlant explosent en flaque de feu. Flammes +20 % de portée."},
+	"precision": {"name": "Tir de précision", "needs": ["pistol", "laser"],
+		"desc": "+15 % de coups critiques, et les critiques font ×3 au lieu de ×2."},
+	"scie_plasma": {"name": "Scie à plasma", "needs": ["saw", "pulse"],
+		"desc": "Chaque rebond d'un disque libère une petite onde de choc."},
+	"cocktail": {"name": "Cocktail explosif", "needs": ["molotov", "wrench"],
+		"desc": "Les coups de clé ont 25 % de chances d'enflammer et les flaques repoussent les zombies."},
 }
 
 
@@ -87,7 +114,24 @@ static func roll_level_choices(player: Player, count: int = 3) -> Array[Dictiona
 		var lvl: int = player.passives.get(id, 0)
 		if lvl < PASSIVE_MAX_LEVEL and (lvl > 0 or player.passives.size() < player.passive_slots):
 			pool.append({"type": "passive", "id": id, "level": lvl + 1})
+	for id in available_synergies(player):
+		pool.append({"type": "synergy", "id": id, "level": 1})
 	return _pick(pool, count)
+
+
+## Synergies dont les deux attaques sont assez fortes et pas encore prises.
+static func available_synergies(player: Player) -> Array[String]:
+	var out: Array[String] = []
+	for id in SYNERGIES:
+		if player.synergies.has(id):
+			continue
+		var ok := true
+		for w in SYNERGIES[id].needs:
+			if not player.weapons.has(w) or player.weapons[w].level < SYNERGY_LEVEL:
+				ok = false
+		if ok:
+			out.append(id)
+	return out
 
 
 ## Coffre de boss : une nouvelle attaque (hors attaques verrouillées par un secret), ou 2 niveaux d'un coup si les 6 emplacements sont pris.
@@ -107,15 +151,23 @@ static func roll_chest_choices(player: Player, count: int = 3) -> Array[Dictiona
 
 static func _pick(pool: Array[Dictionary], count: int) -> Array[Dictionary]:
 	pool.shuffle()
-	# L'arme ultime est toujours proposée quand elle est disponible.
+	# L'arme ultime et les synergies sont toujours proposées quand elles sont disponibles.
 	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return a.level == ULTIMATE_LEVEL and b.level != ULTIMATE_LEVEL)
+		return _priority(a) > _priority(b))
 	var result: Array[Dictionary] = []
 	for i in mini(count, pool.size()):
 		result.append(pool[i])
 	if result.is_empty():
 		result.append({"type": "heal", "id": "heal", "level": 1})
 	return result
+
+
+static func _priority(c: Dictionary) -> int:
+	if c.type == "weapon" and c.level == ULTIMATE_LEVEL:
+		return 2
+	if c.type == "synergy":
+		return 1
+	return 0
 
 
 static func title_of(choice: Dictionary) -> String:
@@ -128,6 +180,8 @@ static func title_of(choice: Dictionary) -> String:
 		"passive":
 			var p: Dictionary = PASSIVES[choice.id]
 			return p.name if choice.level == 1 else "%s  niv. %d" % [p.name, choice.level]
+		"synergy":
+			return str(SYNERGIES[choice.id].name)
 		_:
 			return "Conserves"
 
@@ -142,5 +196,8 @@ static func description_of(choice: Dictionary) -> String:
 			return prefix + str(w.desc[choice.level - 1])
 		"passive":
 			return str(PASSIVES[choice.id].desc)
+		"synergy":
+			var sy: Dictionary = SYNERGIES[choice.id]
+			return "%s + %s : %s" % [WEAPONS[sy.needs[0]].name, WEAPONS[sy.needs[1]].name, sy.desc]
 		_:
 			return "Soigne 40 PV."

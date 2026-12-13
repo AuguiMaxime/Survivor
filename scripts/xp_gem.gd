@@ -11,10 +11,27 @@ var value := 1
 var _target: Player
 var _speed := 0.0
 
+## Son des éclats : la note monte quand on en ramasse beaucoup d'affilée (petite récompense sonore).
+static var _combo := 0
+static var _combo_ms := 0
+
 
 func set_value(v: int) -> void:
 	value = v
 	queue_redraw()
+
+
+## Remise à zéro d'un éclat réutilisé (Pool).
+func reset(v: int) -> void:
+	_target = null
+	_speed = 0.0
+	set_physics_process(false)
+	set_value(v)
+
+
+## Ramassé ou fusionné : rendu à la réserve.
+func is_gone() -> bool:
+	return has_meta("_pooled") or not is_inside_tree()
 
 
 func _ready() -> void:
@@ -38,7 +55,13 @@ func _physics_process(delta: float) -> void:
 	var to_target := _target.global_position - global_position
 	if to_target.length() < 20.0:
 		_target.add_xp(value)
-		queue_free()
+		var now := Time.get_ticks_msec()
+		_combo = _combo + 1 if now - _combo_ms < 700 else 0
+		_combo_ms = now
+		Sfx.play("gem", 1.0 + minf(_combo * 0.025, 1.0))
+		_target = null
+		set_physics_process(false)
+		Pool.release("gem", self)
 		return
 	global_position += to_target.normalized() * _speed * delta
 

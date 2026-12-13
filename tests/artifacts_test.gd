@@ -78,6 +78,7 @@ func _process(_delta: float) -> bool:
 			var hp := p.hp
 			p.take_damage(30.0)
 			_expect(p.hp == hp, "bouclier : premier coup bloqué")
+			p._invuln = 0.0 # fin de la courte invulnérabilité qui suit un coup
 			p.take_damage(30.0)
 			_expect(p.hp < hp, "bouclier : second coup encaissé")
 			p.artifacts = saved
@@ -111,7 +112,7 @@ func _test_merge() -> void:
 	var sum := 0
 	var biggest := 0
 	for g in _main.gems_root.get_children():
-		if g is XpGem and not g.is_queued_for_deletion():
+		if g is XpGem and not (g as XpGem).is_gone():
 			count += 1
 			sum += g.value
 			biggest = maxi(biggest, g.value)

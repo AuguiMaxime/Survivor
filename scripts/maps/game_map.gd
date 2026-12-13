@@ -66,8 +66,45 @@ func _exit_tree() -> void:
 func start(p: Node2D) -> void:
 	current = self
 	player = p
-	for o in objectives():
+	_objectives = objectives()
+	for o in _objectives:
 		o.start(self)
+	_build_obstacle_grid()
+
+
+# --- Grille « près d'un obstacle » ----------------------------------------------
+## Les zombies loin de tout obstacle avancent sans le moteur physique (move_and_slide coûte cher
+## à 400 zombies sur téléphone). Cette grille, calculée une fois, dit où un obstacle est proche.
+
+const NEAR_CELL := 64.0
+const NEAR_MARGIN := 70.0
+var _near := {}
+var _objectives: Array[SecretObjective] = []
+
+
+func _build_obstacle_grid() -> void:
+	_near.clear()
+	var areas: Array[Rect2] = []
+	for o in obstacles():
+		var r := o.get_global_transform() * o.rect() # boîte englobante, même tourné
+		areas.append(r.grow(NEAR_MARGIN))
+	var b := bounds()
+	var m := NEAR_MARGIN
+	areas.append(Rect2(b.position.x - m, b.position.y - m, b.size.x + 2 * m, 2 * m))
+	areas.append(Rect2(b.position.x - m, b.end.y - m, b.size.x + 2 * m, 2 * m))
+	areas.append(Rect2(b.position.x - m, b.position.y - m, 2 * m, b.size.y + 2 * m))
+	areas.append(Rect2(b.end.x - m, b.position.y - m, 2 * m, b.size.y + 2 * m))
+	for r in areas:
+		var c0 := Vector2i((r.position / NEAR_CELL).floor())
+		var c1 := Vector2i((r.end / NEAR_CELL).floor())
+		for y in range(c0.y, c1.y + 1):
+			for x in range(c0.x, c1.x + 1):
+				_near[Vector2i(x, y)] = true
+
+
+## Un obstacle (ou un bord de la carte) est-il proche de ce point ?
+func near_obstacle(p: Vector2) -> bool:
+	return _near.has(Vector2i(floori(p.x / NEAR_CELL), floori(p.y / NEAR_CELL)))
 
 
 func map_id() -> String:
@@ -107,7 +144,7 @@ func obstacles() -> Array[MapObstacle]:
 
 ## Un zombie est mort à cette position (pour les objectifs « tuer dans la zone »).
 func on_zombie_killed(pos: Vector2) -> void:
-	for o in objectives():
+	for o in _objectives:
 		o.on_kill(pos)
 
 

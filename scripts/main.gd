@@ -1,7 +1,8 @@
 extends Node2D
-## Chef d'orchestre d'une partie : vagues de zombies, mini-boss toutes les 2 minutes,
-## boss de zone à 14 minutes, éclats d'XP, montées de niveau, coffres, carte de la zone
-## et objectifs secrets, pause et fin de partie.
+## Chef d'orchestre d'une partie : vagues de zombies, événements (encerclement, ruée, ravitaillement,
+## élites), mini-boss toutes les 2 minutes, boss de zone à 14 minutes, éclats d'XP, bonus au sol,
+## montées de niveau, coffres, carte de la zone et objectifs secrets, Menace, pause et fin de partie.
+## Zombies, éclats et balles sont réutilisés (voir Pool) au lieu d'être recréés.
 
 const ZOMBIE_SCENE := preload("res://scenes/zombie.tscn")
 const BOSS_SCENE := preload("res://scenes/boss.tscn")
@@ -42,6 +43,8 @@ var zone: Dictionary
 var run_account_xp := 0
 var run_scrap := 0
 var run_bosses := 0
+var menace := 0 # niveau de Menace choisi au camp (0 = normal)
+var freeze_left := 0.0
 
 var _spawn_budget := 0.0
 var _next_event_minute := 1
@@ -55,7 +58,10 @@ var _merge_t := 0.0
 var _sep_frame := 0
 var _hud_t := 0.0
 var _artifacts_before: Array[String] = []
+var _event_index := 0
+var _fire_cd := 0.0
 var map: GameMap
+var fx: Fx
 
 @onready var player: Player = $World/Player
 @onready var zombies_root: Node2D = $World/Zombies
@@ -74,7 +80,13 @@ func _ready() -> void:
 	_adapt_to_orientation()
 	zone_index = clampi(zone_override if zone_override >= 0 else int(Save.data.zone), 0, ZombieTypes.ZONES.size() - 1)
 	zone = ZombieTypes.ZONES[zone_index]
+	menace = Save.menace(zone_index) if zone_override < 0 else 0
+	Zombie.damage_by_source = {}
+	Zombie.frozen = false
 	_load_map()
+	fx = Fx.new()
+	fx.name = "Fx"
+	$World.add_child(fx)
 	_prewarm_zombie_art()
 	# Ambiance noire et verte sur le monde (pas sur le HUD) : un simple filtre de couleur, gratuit.
 	var tint := CanvasModulate.new()
@@ -97,7 +109,18 @@ func _ready() -> void:
 	hud.pause_pressed.connect(open_pause)
 	hud.map_pressed.connect(open_map)
 	map_view.closed.connect(_resume)
-	hud.show_banner("Zone %d : %s" % [zone_index + 1, zone.name])
+	var title := "Zone %d : %s" % [zone_index + 1, zone.name]
+	if menace > 0:
+		title += "\nMenace %d" % menace
+	hud.show_banner(title)
+	if not autoplay:
+		Sfx.music(true)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	Zombie.frozen = false
+	Pool.clear()
 
 
 ## Prépare les sprites des zombies avant le début (évite un à-coup au premier zombie).
@@ -152,6 +175,11 @@ func _physics_process(delta: float) -> void:
 	hud.set_boss(_boss if is_instance_valid(_boss) else null)
 	_update_spawning(delta)
 	_update_bosses()
+	if freeze_left > 0.0:
+		freeze_left -= delta
+		if freeze_left <= 0.0:
+			Zombie.frozen = false
+	_fire_cd -= delta
 	_sep_frame += 1
 	if _sep_frame % 2 == 0:
 		update_separation()
@@ -202,14 +230,14 @@ func update_separation() -> void:
 ## Fusionne les éclats posés au sol (pas ceux déjà attirés par le joueur). Retourne le nombre supprimé.
 func merge_gems() -> int:
 	var gems := gems_root.get_children().filter(func(g: Node) -> bool:
-		return g is XpGem and not g.is_queued_for_deletion() and not (g as XpGem).is_attracted())
+		return g is XpGem and not (g as XpGem).is_gone() and not (g as XpGem).is_attracted())
 	if gems.size() <= GEM_MERGE_START:
 		return 0
 	var removed := _merge_pass(gems, GEM_MERGE_CELL, GEM_MERGE_COUNT)
 	# Toujours trop d'éclats : cases de plus en plus grandes, fusion dès 2 éclats.
 	var cell := GEM_MERGE_CELL * 2.0
 	while gems.size() - removed > GEM_HARD_CAP and cell < 20000.0:
-		gems = gems.filter(func(g: Node) -> bool: return not g.is_queued_for_deletion())
+		gems = gems.filter(func(g: Node) -> bool: return not (g as XpGem).is_gone())
 		removed += _merge_pass(gems, cell, 2)
 		cell *= 2.0
 	return removed
@@ -219,7 +247,7 @@ func _merge_pass(gems: Array, cell: float, min_count: int) -> int:
 	var cells := {}
 	for g in gems:
 		var gem := g as XpGem
-		if gem.is_queued_for_deletion():
+		if gem.is_gone():
 			continue
 		var k := Vector2i((gem.global_position / cell).floor())
 		if not cells.has(k):
@@ -241,7 +269,7 @@ func _merge_pass(gems: Array, cell: float, min_count: int) -> int:
 		keep.global_position = center
 		keep.set_value(total)
 		for i in range(1, group.size()):
-			group[i].queue_free()
+			Pool.release("gem", group[i])
 		removed += group.size() - 1
 	return removed
 
@@ -252,13 +280,14 @@ func _spawn_rate() -> float:
 	# Zombies par seconde : monte doucement, puis plus vite après 5 minutes.
 	var minutes := elapsed / 60.0
 	var rate := 1.2 + minutes * 1.6 + maxf(minutes - 5.0, 0.0) * 2.0
+	rate *= 1.0 + 0.15 * menace
 	if is_instance_valid(_boss) and not _boss.is_mini:
 		rate *= 0.4 # on laisse de la place au combat de boss
 	return rate
 
 
 func _hp_mult() -> float:
-	return float(zone.hp_mult) * (1.0 + HP_GROWTH_PER_MIN * (elapsed / 60.0))
+	return float(zone.hp_mult) * (1.0 + HP_GROWTH_PER_MIN * (elapsed / 60.0)) * (1.0 + 0.25 * menace)
 
 
 func _update_spawning(delta: float) -> void:
@@ -273,10 +302,51 @@ func _update_spawning(delta: float) -> void:
 		var pack: int = ZombieTypes.TYPES[type_id].get("pack", 1)
 		for i in pack:
 			_spawn_zombie(type_id, pos + Vector2(randf_range(-40, 40), randf_range(-40, 40)))
-	# Événement toutes les minutes : un cercle de zombies qui se referme.
+	# Un événement par minute, à tour de rôle (voir ZombieTypes.EVENTS).
 	if elapsed >= _next_event_minute * 60.0:
-		_spawn_ring(16 + _next_event_minute * 6)
-		_next_event_minute += 1
+		_run_event(ZombieTypes.EVENTS[_event_index % ZombieTypes.EVENTS.size()], _next_event_minute)
+		_event_index += 1
+		_next_event_minute = maxi(_next_event_minute + 1, int(elapsed / 60.0) + 1)
+
+
+func _run_event(event: String, minute: int) -> void:
+	match event:
+		"ring":
+			_spawn_ring(16 + minute * 6)
+			hud.show_banner("Encerclement !", 1.6)
+		"rush":
+			_spawn_rush(14 + minute * 3)
+			hud.show_banner("Ruée !", 1.6)
+		"supply":
+			var pos := map.clamp_point(player.global_position + Vector2.RIGHT.rotated(randf() * TAU) * 260.0)
+			spawn_pickup("caisse", pos)
+			spawn_pickup(Pickup.random_kind(), map.clamp_point(pos + Vector2(70, 40)))
+			hud.show_banner("Ravitaillement largué !", 1.8)
+			Sfx.play("pickup", 0.8)
+		"elites":
+			var n := 2 + minute / 3
+			for i in n:
+				var t := _pick_type()
+				var z := _spawn_zombie(t, _random_offscreen_position(), true)
+				if z == null:
+					break
+			hud.show_banner("Élites en approche !", 1.8)
+
+
+## Ruée : une ligne de coureurs (ou de chiens) traverse l'écran tout droit.
+func _spawn_rush(count: int) -> void:
+	var dir := Vector2.RIGHT.rotated(randf() * TAU)
+	var r := _view_half_size().length() + SPAWN_MARGIN
+	var start := player.global_position - dir * r
+	var side := dir.orthogonal()
+	var type_id := "chien" if zone.types.has("chien") and elapsed >= float(zone.types.chien) else "coureur"
+	for i in count:
+		var pos := map.clamp_point(start + side * (i - count / 2.0) * 42.0 + dir * randf_range(-20.0, 20.0))
+		var z := _spawn_zombie(type_id, pos)
+		if z == null:
+			return
+		z.charge_dir = dir
+		z.charge_t = 7.0
 
 
 func _pick_type() -> String:
@@ -310,16 +380,20 @@ func _spawn_ring(count: int) -> void:
 		_spawn_zombie("rodeur", pos)
 
 
-func _spawn_zombie(type_id: String, pos: Vector2) -> void:
+func _spawn_zombie(type_id: String, pos: Vector2, force_elite := false) -> Zombie:
 	if zombies_root.get_child_count() >= MAX_ZOMBIES:
-		return
-	var z: Zombie = ZOMBIE_SCENE.instantiate()
-	z.setup(type_id, _hp_mult(), randf() < float(zone.elite_chance))
+		return null
+	# Réutilise un zombie mort si possible (Pool) : pas d'allocation ni de _ready().
+	var z := Pool.acquire("zombie") as Zombie
+	if z == null:
+		z = ZOMBIE_SCENE.instantiate()
+		z.died.connect(_on_zombie_died)
+	z.setup(type_id, _hp_mult(), force_elite or randf() < float(zone.elite_chance) + 0.02 * menace)
 	z.player = player
 	z.projectiles_root = projectiles_root
 	z.global_position = pos
-	z.died.connect(_on_zombie_died)
 	zombies_root.add_child(z)
+	return z
 
 
 # --- Boss ------------------------------------------------------------------
@@ -329,7 +403,9 @@ func _update_bosses() -> void:
 		_boss_spawned = true
 		spawn_boss(zone.boss)
 	elif elapsed >= _next_mini_boss and elapsed < BOSS_TIME:
-		_next_mini_boss += MINI_BOSS_EVERY
+		# Un seul mini-boss même si le temps a sauté (raccourci F4, tests).
+		while _next_mini_boss <= elapsed:
+			_next_mini_boss += MINI_BOSS_EVERY
 		var list: Array = zone.mini_bosses
 		spawn_boss(list[_mini_boss_count % list.size()])
 		_mini_boss_count += 1
@@ -347,6 +423,9 @@ func spawn_boss(id: String) -> void:
 	if not is_instance_valid(_boss) or _boss.is_mini or not b.is_mini:
 		_boss = b
 	hud.show_banner(("Mini-boss : " if b.is_mini else "BOSS : ") + b.boss_name)
+	Sfx.play("boss", 1.0 if not b.is_mini else 1.3)
+	Juice.shake(0.4 if not b.is_mini else 0.25)
+	Juice.vibrate(80)
 
 
 func _on_zombie_died(z: Zombie) -> void:
@@ -358,8 +437,21 @@ func _on_zombie_died(z: Zombie) -> void:
 	# Inès : les zombies tués par le feu laissent une flaque de feu.
 	if player.hero_id == "ines" and z.last_hit_by in ["flamethrower", "molotov"] and randf() < 0.35:
 		call_deferred("_spawn_fire", z.global_position)
+	# Synergie « Feu grégeois » : un zombie qui meurt en brûlant explose en flaque (4 par seconde max).
+	elif z.burn_t > 0.0 and player.has_synergy("gregeois") and _fire_cd <= 0.0:
+		_fire_cd = 0.25
+		call_deferred("_spawn_fire", z.global_position, "gregeois")
+	# Bonus au sol : souvent sur les élites, rarement sur les autres.
+	if not z.is_boss and (z.is_elite and randf() < 0.35 or randf() < 0.0025):
+		call_deferred("spawn_pickup", Pickup.random_kind(), z.global_position)
 	if z.is_boss:
 		run_bosses += 1
+		Juice.hitstop(0.12 if (z as Boss).is_mini else 0.25, 0.08)
+		Juice.shake(0.7 if (z as Boss).is_mini else 1.0)
+		Juice.vibrate(120)
+		Sfx.play("explosion", 0.6)
+		Fx.burst(z.global_position, Color("ffd23f"), 30, 520.0, 9.0, 0.8)
+		Fx.ring(z.global_position, 260.0, Color("ffd23f"), 0.6, 14.0)
 		var b := z as Boss
 		if b.is_mini:
 			_pending_chests += 1
@@ -373,23 +465,66 @@ func _on_zombie_died(z: Zombie) -> void:
 	call_deferred("_drop_gem", z.global_position, value)
 
 
-func _spawn_fire(pos: Vector2) -> void:
+func _spawn_fire(pos: Vector2, source := "ines") -> void:
 	var f := FirePuddle.new()
 	f.global_position = pos
 	f.target = pos
 	f.skip_flight = true
-	f.radius = 40.0
-	f.tick_damage = 4.0 * player.damage_mult
+	f.radius = 40.0 * player.area_mult
+	f.tick_damage = 4.0 * player.damage_mult * (2.0 if source == "gregeois" else 1.0)
 	f.duration = 2.0
-	f.source = "ines"
+	f.source = source
 	projectiles_root.add_child(f)
 
 
 func _drop_gem(pos: Vector2, value: int) -> void:
-	var gem: XpGem = GEM_SCENE.instantiate()
+	var gem := Pool.acquire("gem") as XpGem
+	if gem == null:
+		gem = GEM_SCENE.instantiate()
+	gem.reset(value)
 	gem.global_position = pos
-	gem.set_value(value)
 	gems_root.add_child(gem)
+
+
+# --- Bonus au sol -------------------------------------------------------------
+
+func spawn_pickup(kind: String, pos: Vector2) -> void:
+	if game_over:
+		return
+	var p := Pickup.new()
+	p.kind = kind
+	p.player = player
+	p.global_position = pos
+	p.collected.connect(_on_pickup)
+	gems_root.add_child(p)
+
+
+func _on_pickup(p: Pickup) -> void:
+	match p.kind:
+		"soin":
+			player.heal(player.max_hp * 0.3)
+		"aimant":
+			for g in get_tree().get_nodes_in_group("gems"):
+				(g as XpGem).attract(player)
+		"bombe":
+			Juice.shake(0.9)
+			Juice.hitstop(0.08)
+			Sfx.play("explosion", 0.8)
+			var r := _view_half_size().length()
+			Fx.ring(player.global_position, r, Color("ff9a3c"), 0.5, 18.0)
+			for z in Horde.in_radius(self, player.global_position, r):
+				z.last_hit_by = "bombe"
+				var dmg := 60.0 * _hp_mult() if z.is_boss else 9999.0
+				z.take_damage(dmg, (z.global_position - player.global_position).normalized(), 400.0, true)
+		"chrono":
+			freeze_left = 5.0
+			Zombie.frozen = true
+			Fx.ring(player.global_position, 400.0, Color("9be7ff"), 0.6, 12.0)
+		"ferraille":
+			run_scrap += randi_range(10, 25)
+		"caisse":
+			_pending_levels += 1
+			call_deferred("_open_next_menu")
 
 
 # --- Montée de niveau et coffres ----------------------------------------
@@ -418,6 +553,9 @@ func _open_next_menu() -> void:
 
 func _on_upgrade_chosen(choice: Dictionary) -> void:
 	player.apply_upgrade(choice)
+	Sfx.play("pickup", 1.2 if choice.type == "synergy" else 1.0)
+	if choice.type == "synergy":
+		hud.show_banner("Synergie : " + str(Upgrades.SYNERGIES[choice.id].name), 2.2)
 	if _pending_chests > 0:
 		_pending_chests -= 1
 	else:
@@ -441,7 +579,41 @@ func open_pause() -> void:
 	if game_over or level_up_menu.visible or overlay.visible or map_view.visible:
 		return
 	get_tree().paused = true
-	overlay.show_menu("Pause", "", [["Reprendre", _resume], ["Recommencer", restart], ["Abandonner", _abandon]])
+	_show_pause_menu()
+
+
+func _show_pause_menu() -> void:
+	overlay.show_menu("Pause", _build_summary(), [["Reprendre", _resume], ["Réglages", _show_settings],
+		["Recommencer", restart], ["Abandonner", _abandon]])
+
+
+## Rappel de la partie en cours : attaques, synergies.
+func _build_summary() -> String:
+	var lines: Array[String] = []
+	for id in player.weapons:
+		var w: Weapon = player.weapons[id]
+		lines.append("%s %s" % [Upgrades.WEAPONS[id].name, "ULTIME" if w.is_ultimate() else "niv. %d" % w.level])
+	for id in player.synergies:
+		lines.append("Synergie : " + str(Upgrades.SYNERGIES[id].name))
+	return "\n".join(lines)
+
+
+func _show_settings() -> void:
+	var entries := []
+	for key in [["sfx", "Sons"], ["music", "Musique"], ["vibration", "Vibrations"], ["shake", "Secousses"],
+			["numbers", "Chiffres de dégâts"]]:
+		var on := Save.setting(key[0])
+		entries.append(["%s : %s" % [key[1], "oui" if on else "non"], _toggle_setting.bind(key[0])])
+	entries.append(["Retour", _show_pause_menu])
+	overlay.show_menu("Réglages", "", entries)
+
+
+func _toggle_setting(key: String) -> void:
+	Save.set_setting(key, not Save.setting(key))
+	if key == "music":
+		Sfx.music(Save.setting("music"))
+	Sfx.play("click")
+	_show_settings()
 
 
 func _resume() -> void:
@@ -476,7 +648,12 @@ func _end_run(victory: bool) -> void:
 	level_up_menu.hide()
 	map_view.close()
 	get_tree().paused = true
+	# Bonus de Menace et amélioration « Récupérateur ».
+	run_scrap = int(round(run_scrap * (1.0 + 0.2 * menace) * (1.0 + Save.bonus("greed"))))
+	run_account_xp = int(round(run_account_xp * (1.0 + 0.2 * menace)))
 	var unlocked := Save.add_run_rewards(run_account_xp, run_scrap, kills, run_bosses, int(elapsed))
+	if victory and Save.unlock_menace(zone_index, menace):
+		unlocked.append("Menace %d débloquée pour cette zone" % Save.menace_unlocked(zone_index))
 	for id in Artifacts.unlocked():
 		if not id in _artifacts_before:
 			unlocked.append("Nouvel artéfact : " + Artifacts.ARTIFACTS[id].name)
@@ -484,9 +661,37 @@ func _end_run(victory: bool) -> void:
 	var t := int(elapsed)
 	var body := "Temps : %02d:%02d\nZombies tués : %d\nNiveau : %d\n\n+%d XP de compte\n+%d ferraille" % [
 		t / 60, t % 60, kills, player.level, run_account_xp, run_scrap]
+	var dmg := _damage_summary(4)
+	if dmg != "":
+		body += "\n\n" + dmg
 	if not unlocked.is_empty():
 		body += "\n\n" + "\n".join(unlocked)
+	Sfx.play("levelup" if victory else "hurt", 0.7)
 	overlay.show_menu(title, body, [["Rejouer", restart], ["Camp", go_to_camp]])
+
+
+## Dégâts infligés par chaque attaque (les plus fortes d'abord).
+func _damage_summary(count: int) -> String:
+	var names := {"onde": "Onde de choc", "ines": "Flammes d'Inès", "bombe": "Bombe", "gregeois": "Feu grégeois", "": "Autre"}
+	var list: Array = []
+	for k in Zombie.damage_by_source:
+		list.append([k, float(Zombie.damage_by_source[k])])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	var lines: Array[String] = []
+	for i in mini(count, list.size()):
+		var id: String = list[i][0]
+		var n: String = Upgrades.WEAPONS[id].name if Upgrades.WEAPONS.has(id) else str(names.get(id, id))
+		lines.append("%s : %s dégâts" % [n, _fmt(int(list[i][1]))])
+	return "\n".join(lines)
+
+
+static func _fmt(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = " " + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
 
 
 func _notification(what: int) -> void:

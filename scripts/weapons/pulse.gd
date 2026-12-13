@@ -22,6 +22,7 @@ func _stats() -> Dictionary:
 	if is_ultimate():
 		s.radius *= 2.0
 		s.knockback = 420.0
+	s.radius *= player.area_mult
 	return s
 
 
@@ -37,6 +38,21 @@ func fire() -> bool:
 	var dmg := scaled_damage(s.damage)
 	for z in targets:
 		hit(z, dmg, (z.global_position - player.global_position).normalized(), s.knockback)
+	Sfx.play("swing", 0.6)
+	if is_ultimate():
+		Juice.shake(0.08)
+	# Synergie « Arc électrique » : foudroie des zombies juste hors de la zone.
+	if player.has_synergy("arc"):
+		var zapped := 0
+		for z in zombies_in_radius(player.global_position, s.radius * 1.9):
+			if zapped >= 5:
+				break
+			if z.global_position.distance_to(player.global_position) > s.radius:
+				hit(z, dmg * 1.2)
+				Fx.arc(player.global_position, z.global_position)
+				zapped += 1
+		if zapped > 0:
+			Sfx.play("zap")
 	_wave_t = WAVE_TIME
 	_wave_radius = s.radius
 	return true

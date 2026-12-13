@@ -11,6 +11,7 @@ var damage := 12.0
 var bounces := 2
 var radius := 16.0
 var lifetime := 4.0
+var plasma := false # synergie « Scie à plasma » : onde de choc à chaque rebond
 var _hits: Dictionary = {}
 var _spin := 0.0
 
@@ -45,6 +46,12 @@ func _bounce() -> void:
 		bounced = true
 	if bounced:
 		bounces -= 1
+		if plasma:
+			var wr := 90.0 * weapon.player.area_mult
+			for z in weapon.zombies_in_radius(global_position, wr):
+				weapon.hit(z, damage * 0.8, (z.global_position - global_position).normalized(), 150.0)
+			Fx.ring(global_position, wr, Color(0.5, 0.85, 1.0, 0.9), 0.3, 6.0)
+			Sfx.play("zap", 1.3)
 		if bounces < 0:
 			queue_free()
 

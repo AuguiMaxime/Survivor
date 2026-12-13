@@ -16,6 +16,12 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0: _seconds = int(args[0])
 	if args.size() > 1: _zombies = int(args[1])
+	# Options de diagnostic : sansfx (pas d'effets), sanschiffres, sanssons.
+	var a := OS.get_cmdline_user_args()
+	Save.data.settings = Save.SETTINGS.duplicate()
+	Save.data.settings.numbers = not "sanschiffres" in a
+	Save.data.settings.sfx = not "sanssons" in a
+	Save._settings_cache.clear()
 	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_main.autoplay = true
 	_main.hero_override = "leo"
@@ -26,6 +32,8 @@ func _initialize() -> void:
 func _process(_delta: float) -> bool:
 	_frames += 1
 	var now := Time.get_ticks_usec()
+	if _frames == 2 and "sansfx" in OS.get_cmdline_user_args():
+		_main.fx.queue_free()
 	if _frames == 2:
 		var p: Player = _main.player
 		p.max_hp = 1e9
@@ -62,8 +70,8 @@ func _process(_delta: float) -> bool:
 			Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
 			Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
-		print("PERF  zombies=%d  éclats=%d  projectiles=%d  image moyenne=%.2f ms  p95=%.2f ms  pire=%.2f ms" % [
-			_main.zombies_root.get_child_count(), _main.gems_root.get_child_count(),
+		print("PERF  tués/s=%d  zombies=%d  éclats=%d  projectiles=%d  image moyenne=%.2f ms  p95=%.2f ms  pire=%.2f ms" % [
+			int(_main.kills / maxf(_main.elapsed - 360.0, 1.0)), _main.zombies_root.get_child_count(), _main.gems_root.get_child_count(),
 			_main.projectiles_root.get_child_count(), avg, p95, worst])
 		quit(0)
 	return false

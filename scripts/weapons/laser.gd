@@ -25,6 +25,7 @@ func _stats() -> Dictionary:
 	if level >= 8:
 		s.count += 1
 		s.damage += 12.0
+	s.width *= player.area_mult
 	return s
 
 
@@ -47,6 +48,7 @@ func fire() -> bool:
 		_damage_line(dir, scaled_damage(s.damage), s.width)
 	_beam_t = BEAM_TIME
 	_beam_width = s.width
+	Sfx.play("laser")
 	return true
 
 
@@ -55,6 +57,8 @@ func _damage_line(dir: Vector2, dmg: float, width: float) -> void:
 	var b := a + dir * LENGTH
 	for zz in Horde.on_segment(self, a, b, width / 2.0):
 		hit(zz, dmg, dir, 30.0)
+		if not is_ultimate():
+			Fx.burst(zz.global_position, Color(1.0, 0.4, 0.45), 1, 140.0, 4.0, 0.25)
 
 
 func _physics_process(delta: float) -> void:

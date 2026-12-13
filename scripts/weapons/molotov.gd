@@ -17,6 +17,7 @@ func _stats() -> Dictionary:
 	if is_ultimate():
 		s.duration += 2.0
 		s.radius *= 1.2
+	s.radius *= player.area_mult
 	return s
 
 
@@ -40,6 +41,8 @@ func fire() -> bool:
 		flask.tick_damage = scaled_damage(s.tick_damage)
 		flask.duration = s.duration
 		flask.grows = is_ultimate()
+		flask.pushes = player.has_synergy("cocktail")
+		flask.sets_fire = player.has_synergy("gregeois")
 		flask.source = id
 		projectiles_root.add_child(flask)
 	return true
